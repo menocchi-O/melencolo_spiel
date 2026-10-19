@@ -17,6 +17,10 @@ const txt_area = document.getElementById("pseudoCanvas");
 const table = document.getElementById("table");
 
 const hourGlass = document.getElementById("hourglass");
+
+const myGames = document.getElementById("myGames");
+const sidebar = document.getElementById("sidebar");
+
 // Store only the icon markup, without duplicating the ID
 const hourGlassHTML = hourGlass.innerHTML.trim();
 // Hide the original HTML element
@@ -147,7 +151,6 @@ processButton.onclick = async () => {
         processButton.disabled = false;
     }
 };
-
 
 /* ================================================================
    START GAME
@@ -354,7 +357,6 @@ btnClear.onclick = () => {
 
 };
 
-
 /* ================================================================
    ORIGINAL TEXT BUTTON
    ================================================================ */
@@ -377,7 +379,6 @@ textButton.onclick = () => {
     btnSave.classList.remove("hide");
     btnSave.classList.add("show-btn");
 };
-
 
 /* ================================================================
    TRANSLATION BUTTON
@@ -402,7 +403,6 @@ translateBtn.onclick = () => {
     btnSave.classList.add("show-btn");
 };
 
-
 /* ================================================================
    TABLE BUTTON
    ================================================================ */
@@ -424,7 +424,6 @@ tableBtn.onclick = () => {
     btnSave.classList.add("show-btn");
 };
 
-
 /* ================================================================
    INITIAL STATE
    ================================================================ */
@@ -444,6 +443,13 @@ document.addEventListener("DOMContentLoaded", () => {
 
 });
 
+/* ================================================================
+   SIDEBAR
+   ================================================================ */
+
+myGames.onclick = () => {
+    sidebar.classList.toggle("open");
+};
 
 /* ================================================================
    HIDE ALL SECONDARY UI

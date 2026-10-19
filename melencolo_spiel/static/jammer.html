@@ -36,7 +36,7 @@
                     Play
                 </a>
                 <!-- Feature -->
-                <a href="#" class="nav-link">
+                <a href="#" class="nav-link" id="myGames">
                     My Games
                 </a>
                 <!-- Page -->
@@ -52,10 +52,21 @@
     </header>
 
     <main class="dashboard">
-
         <!-- =========================================================
-             INPUT / CONTROL PANEL
-             ========================================================= -->
+         SIDEBAR
+         ========================================================= -->
+        <aside class="sidebar" id="sidebar">
+                <button class="add-root" id="add-root">
+                    <span>+</span>
+                    NEW ROOT SECTION
+                </button>
+                <nav class="tree" id="tree">
+
+                </nav>
+        </aside>
+        <!-- =========================================================
+         INPUT / CONTROL PANEL
+         ========================================================= -->
         <section class="inputPanel">
 
             <div class="phone">
@@ -74,13 +85,13 @@
                         </div>
 
                         <textarea id="pseudoCanvas"
-                                      class="clearBorder"
-                                      placeholder="Paste text here..."
-                                      spellcheck="false"></textarea>
+                                  class="clearBorder"
+                                  placeholder="Paste text here..."
+                                  spellcheck="false"></textarea>
 
                         <table id="table">
-                                <thead></thead>
-                                <tbody></tbody>
+                            <thead></thead>
+                            <tbody></tbody>
                         </table>
 
                     </div>
@@ -113,9 +124,9 @@
                             table
                         </span>
                     </button>
-                        <span class="material-symbols-outlined" id="hourglass">
-                            hourglass_pause
-                        </span>
+                    <span class="material-symbols-outlined" id="hourglass">
+                        hourglass_pause
+                    </span>
                 </div>
 
                 <!-- Process -->
@@ -146,8 +157,8 @@
 
 
         <!-- =========================================================
-             GAME
-             ========================================================= -->
+         GAME
+         ========================================================= -->
         <section id="game" aria-label="Falling Jars game"></section>
 
     </main>
