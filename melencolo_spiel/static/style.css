@@ -502,6 +502,46 @@ body {
     .sidebar.open {
         transform: translateX(0);
     }
+.add-root {
+    width: 100%;
+    border: 0;
+    border-radius: 9px;
+    padding: 12px 14px;
+    background: #3973f4;
+    color: white;
+    text-align: left;
+    font-weight: 700
+}
+
+    .add-root span {
+        font-size: 20px;
+        margin-right: 9px
+    }
+
+.tree-item {
+    display: flex;
+    align-items: center;
+    padding: 6px 10px;
+    margin: 4px 0;
+    border-radius: 6px;
+}
+
+    .tree-item input {
+        width: 100%;
+        min-width: 0;
+        padding: 6px 8px;
+        border: 1px solid #6b91e8;
+        border-radius: 5px;
+        outline: none;
+        background: #fff;
+        color: #17243b;
+        font: inherit;
+    }
+
+        .tree-item input:focus {
+            border-color: #3973f4;
+            box-shadow: 0 0 0 2px #3973f433;
+        }
 
 /* ================================================================
    TABLET / SMALL LAPTOP

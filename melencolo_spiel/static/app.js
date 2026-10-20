@@ -20,6 +20,8 @@ const hourGlass = document.getElementById("hourglass");
 
 const myGames = document.getElementById("myGames");
 const sidebar = document.getElementById("sidebar");
+const btnPlusMain = document.getElementById("add-root");
+const treeEl = document.querySelector('#tree');
 
 // Store only the icon markup, without duplicating the ID
 const hourGlassHTML = hourGlass.innerHTML.trim();
@@ -450,6 +452,32 @@ document.addEventListener("DOMContentLoaded", () => {
 myGames.onclick = () => {
     sidebar.classList.toggle("open");
 };
+
+btnPlusMain.addEventListener("click", () => {
+    // Create a new root element (magnitude 0)
+    const item = document.createElement("div");
+    item.className = "tree-item";
+    item.dataset.magnitude = "0";
+
+    // Create the editable title field
+    const input = document.createElement("input");
+    input.type = "text";
+    input.placeholder = "Enter section name...";
+    input.setAttribute("aria-label", "New root section name");
+
+    item.appendChild(input);
+    tree.appendChild(item);
+
+    // Place the blinking cursor inside the new field
+    // Place the blinking cursor inside the new field
+    input.focus();
+
+    input.addEventListener("keydown", (event) => {
+        if (event.key === "Enter") {
+            console.log("SAVE TO DB");
+        }
+    });
+ })
 
 /* ================================================================
    HIDE ALL SECONDARY UI
