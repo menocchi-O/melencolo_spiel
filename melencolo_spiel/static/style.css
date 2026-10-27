@@ -502,6 +502,7 @@ body {
     .sidebar.open {
         transform: translateX(0);
     }
+
 .add-root {
     width: 100%;
     border: 0;
@@ -518,30 +519,206 @@ body {
         margin-right: 9px
     }
 
+
+/* ================================================================
+   TREE ITEMS — UNIFIED BUTTON STYLE
+   ================================================================ */
+
 .tree-item {
-    display: flex;
-    align-items: center;
-    padding: 6px 10px;
-    margin: 4px 0;
-    border-radius: 6px;
+    display: block;
+    margin: 5px 0;
+    padding: 0;
+    border-radius: 9px;
 }
 
-    .tree-item input {
-        width: 100%;
-        min-width: 0;
-        padding: 6px 8px;
-        border: 1px solid #6b91e8;
-        border-radius: 5px;
-        outline: none;
-        background: #fff;
-        color: #17243b;
-        font: inherit;
+/* The row looks like one unified button */
+.tree-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    padding: 5px 6px;
+    border-radius: 9px;
+    background: #75a0ff;
+    color: white;
+    transition: background 0.2s ease;
+}
+
+    /* Hover affects the entire row */
+    .tree-row:hover {
+        background: #2d62d8;
     }
 
-        .tree-item input:focus {
-            border-color: #3973f4;
-            box-shadow: 0 0 0 2px #3973f433;
-        }
+/* Main section label */
+.root-section-button,
+.subsection-button {
+    flex: 1;
+    min-width: 0;
+    padding: 7px 8px;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: white;
+    text-align: left;
+    font-weight: 700;
+    cursor: pointer;
+    overflow-wrap: anywhere;
+}
+
+    /* Keep the label background transparent on hover */
+    .root-section-button:hover,
+    .subsection-button:hover {
+        background: rgba(255, 255, 255, 0.10);
+    }
+
+/* Section title */
+.root-section-title {
+    overflow-wrap: anywhere;
+}
+
+/* Parent ID */
+.parent-id {
+    flex-shrink: 0;
+    font-size: 12px;
+    color: #e0e9ff;
+    white-space: nowrap;
+}
+
+/* Action buttons blend into the main row */
+.add-subsection,
+.save-section {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: white;
+    cursor: pointer;
+    font-size: 18px;
+}
+
+    /* Subtle hover feedback for individual actions */
+    .add-subsection:hover,
+    .save-section:hover {
+        background: rgba(255, 255, 255, 0.20);
+    }
+
+/* Child sections remain underneath the parent's row */
+.tree-children {
+    display: block;
+    min-width: 0;
+    margin-left: 12px;
+}
+
+/* Subsection editor */
+.tree-item.subsection-editor input,
+.tree-item.row-editor input {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    padding: 10px 12px;
+    border: 2px solid #3973f4;
+    border-radius: 9px;
+    outline: none;
+}
+
+    .tree-item.subsection-editor input:focus,
+    .tree-item.row-editor input:focus {
+        border-color: #75a0ff;
+    }
+
+
+/* Each tree item contains a row and a children container */
+/*.tree-item {
+    display: block;
+    margin: 5px 0;
+    padding: 0;
+    border-radius: 6px;
+}*/
+
+/* Horizontal layout for label, ID, and buttons */
+/*.tree-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    min-width: 0;
+}*/
+
+/* Section label takes up remaining space */
+/*.root-section-button {
+    flex: 1;
+    min-width: 0;
+    text-align: left;
+    padding: 9px 12px;
+    border: none;
+    border-radius: 6px;
+    background: #f0f0f0;
+    color: #222;
+    cursor: pointer;
+}
+
+.root-section-title {
+    overflow-wrap: anywhere;
+}*/
+
+/* Parent ID stays beside the label */
+/*.parent-id {
+    flex-shrink: 0;
+    font-size: 12px;
+    color: #aab6c8;
+    white-space: nowrap;
+}*/
+
+/* Action buttons stay horizontally aligned */
+/*.add-subsection,
+.save-section {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 18px;
+}
+
+.add-subsection {
+    background: #e4f2e8;
+    color: #176b35;
+}
+
+.save-section {
+    background: #e7edf9;
+}*/
+
+/* Children appear underneath their parent's row */
+/*.tree-children {
+    display: block;
+    min-width: 0;
+    margin-left: 12px;
+}*/
+
+/* The temporary editor fills the available row width */
+/*.tree-item.row-editor {
+    display: block;
+}
+
+    .tree-item.row-editor input {
+        box-sizing: border-box;
+        width: 100%;
+        min-width: 0;
+    }*/
 
 /* ================================================================
    TABLET / SMALL LAPTOP

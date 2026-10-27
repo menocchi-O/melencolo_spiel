@@ -453,31 +453,188 @@ myGames.onclick = () => {
     sidebar.classList.toggle("open");
 };
 
-btnPlusMain.addEventListener("click", () => {
-    // Create a new root element (magnitude 0)
-    const item = document.createElement("div");
-    item.className = "tree-item";
-    item.dataset.magnitude = "0";
 
-    // Create the editable title field
+btnPlusMain.addEventListener("click", () => {
+    // Avoid creating multiple unfinished root inputs
+    if (treeEl.querySelector(".root-editor")) {
+        treeEl.querySelector(".root-editor input").focus();
+        return;
+    }
+
+    createRootEditor(null);
+});
+
+function createRootEditor(parentItem) {
+    const item = document.createElement("div");
+    item.className = "tree-item row-editor";
+    if (parentItem === null) {
+        item.dataset.parentID = 0;
+    }
+    else {
+        item.dataset.parentID = Number(parentItem.dataset.parentID) + 1;
+    };
+
     const input = document.createElement("input");
     input.type = "text";
     input.placeholder = "Enter section name...";
     input.setAttribute("aria-label", "New root section name");
 
-    item.appendChild(input);
-    tree.appendChild(item);
+    const row = document.createElement("div");
+    row.className = "tree-row";
 
-    // Place the blinking cursor inside the new field
-    // Place the blinking cursor inside the new field
+    const children = document.createElement("div");
+    children.className = "tree-children";
+
+    item.append(input);
+
+    if (parentItem === null) {
+        // Insert at the top of the tree
+        treeEl.prepend(item);
+    }
+    else {
+        const parentChildren = parentItem.querySelector(
+            ":scope > .tree-children"
+        );
+        // Insert at the top of the tree
+        parentChildren.prepend(item);
+    }
+
     input.focus();
+
+
+    let finished = false;
+
+    function finishEditing() {
+        if (finished) return;
+
+        const label = input.value.trim();
+
+        // Don't create an empty section
+        if (!label) {
+            item.remove();
+            return;
+        }
+
+        finished = true;
+
+        // Create the root section button// Create the section button
+        const rowButton = document.createElement("button");
+        rowButton.type = "button";
+        rowButton.className = "root-section-button";
+
+        const title = document.createElement("span");
+        title.className = "root-section-title";
+        title.textContent = label;
+
+        // Show parent ID
+        const parentID = document.createElement("span");
+        parentID.className = "parent-id";
+        parentID.textContent = `ID: ${item.dataset.parentID}`;
+
+        // Add subsection button
+        const addSubsection = document.createElement("button");
+        addSubsection.type = "button";
+        addSubsection.className = "add-subsection";
+        addSubsection.textContent = "+";
+        addSubsection.title = "Add subsection";
+        addSubsection.setAttribute("aria-label", "Add subsection");
+
+        // Save button
+        const saveButton = document.createElement("button");
+        saveButton.type = "button";
+        saveButton.className = "save-section";
+        saveButton.textContent = "💾";
+        saveButton.title = "Save section";
+        saveButton.setAttribute("aria-label", "Save section");
+
+        // This is meant to append the label to the button
+        rowButton.appendChild(title);
+        // Build horizontal row
+        row.replaceChildren(rowButton, parentID, addSubsection, saveButton);
+
+        // Replace editor with section and child container
+        item.classList.remove("row-editor");
+        item.replaceChildren(row, children);
+
+        // Example: create a new subsection editor
+        addSubsection.addEventListener("click", () => {
+            createRootEditor(item);
+            console.log("LIVELLO: " + item.dataset.parentID.toString());
+        });
+
+        // Connect your database-saving logic here
+        saveButton.addEventListener("click", () => {
+            console.log("SAVE TO DB:", {
+                label,
+                magnitude: 0
+            });
+        });
+    }
 
     input.addEventListener("keydown", (event) => {
         if (event.key === "Enter") {
-            console.log("SAVE TO DB");
+            event.preventDefault();
+            finishEditing();
+        }
+
+        if (event.key === "Escape") {
+            item.remove();
         }
     });
- })
+
+    // Finish editing if the user clicks or tabs away
+    input.addEventListener("blur", finishEditing);
+}
+
+function createSubsectionEditor(parentItem) {
+    const input = document.createElement("input");
+    input.type = "text";
+    input.placeholder = "Enter subsection name...";
+    input.setAttribute("aria-label", "New subsection name");
+
+    // Insert the subsection immediately after its parent
+    const subsection = document.createElement("div");
+    subsection.className = "tree-item subsection-editor";
+    subsection.dataset.magnitude =
+        Number(parentItem.dataset.magnitude) + 1;
+
+    subsection.appendChild(input);
+    parentItem.after(subsection);
+
+    input.focus();
+
+    function finishSubsection() {
+        if (!subsection.isConnected) return;
+
+        const label = input.value.trim();
+
+        if (!label) {
+            subsection.remove();
+            return;
+        }
+
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "subsection-button";
+        button.textContent = label;
+
+        subsection.classList.remove("subsection-editor");
+        subsection.replaceChildren(button);
+
+        // TODO: Add subsection persistence here.
+    }
+
+    input.addEventListener("keydown", (event) => {
+        if (event.key === "Enter") {
+            event.preventDefault();
+            finishSubsection();
+        } else if (event.key === "Escape") {
+            subsection.remove();
+        }
+    });
+
+    input.addEventListener("blur", finishSubsection);
+}
 
 /* ================================================================
    HIDE ALL SECONDARY UI
