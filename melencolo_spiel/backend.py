@@ -15,6 +15,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
 import spacy
+from backende.routers.auth import router as auth_router
 
 selected_pairs = []
 tokenizer = None
@@ -36,6 +37,7 @@ THRESHOLD = 1e-3
 MODEL_NAME = "aneuraz/awesome-align-with-co"
 #MODEL_NAME = "google/madlad400-3b-mt"
 app = FastAPI(title="Word Alignment API")
+app.include_router(auth_router)
 # --------- MODEL LOADING ---------- #
 @app.on_event("startup")
 def load_model():
