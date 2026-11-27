@@ -56,13 +56,13 @@
          SIDEBAR
          ========================================================= -->
         <aside class="sidebar" id="sidebar">
-                <button class="add-root" id="add-root">
-                    <span>+</span>
-                    NEW ROOT SECTION
-                </button>
-                <nav class="tree" id="tree">
+            <button class="add-root" id="add-root">
+                <span>+</span>
+                NEW ROOT SECTION
+            </button>
+            <nav class="tree" id="tree">
 
-                </nav>
+            </nav>
         </aside>
         <!-- =========================================================
          INPUT / CONTROL PANEL
@@ -162,6 +162,125 @@
         <section id="game" aria-label="Falling Jars game"></section>
 
     </main>
+
+
+    <!-- ===============================================================
+         AUTHENTICATION UI
+         =============================================================== -->
+    <div id="authOverlay" class="auth-overlay" hidden>
+
+        <div class="auth-container">
+
+            <!-- ================= LOGIN ================= -->
+            <div id="loginView" class="auth-view">
+
+                <h2>Welcome back</h2>
+                <p>Log in to access your saved games.</p>
+
+                <form id="loginForm">
+
+                    <div class="auth-field">
+                        <label for="loginEmail">Email</label>
+                        <input type="email"
+                               id="loginEmail"
+                               name="email"
+                               placeholder="Enter your email"
+                               required>
+                    </div>
+
+                    <div class="auth-field">
+                        <label for="loginPassword">Password</label>
+                        <input type="password"
+                               id="loginPassword"
+                               name="password"
+                               placeholder="Enter your password"
+                               required>
+                    </div>
+
+                    <button type="submit" class="auth-submit">
+                        Log in
+                    </button>
+
+                </form>
+
+                <p class="auth-switch">
+                    Don't have an account?
+                    <button type="button" id="showRegister">
+                        Register
+                    </button>
+                </p>
+
+                <button type="button" class="auth-back" id="authBack">
+                    ← Back to the app
+                </button>
+
+            </div>
+
+
+            <!-- ================= REGISTER ================= -->
+            <div id="registerView" class="auth-view" hidden>
+
+                <h2>Create your account</h2>
+                <p>Save your translations and learning games.</p>
+
+                <form id="registerForm">
+
+                    <div class="auth-field">
+                        <label for="registerEmail">Email</label>
+                        <input type="email"
+                               id="registerEmail"
+                               name="email"
+                               placeholder="Enter your email"
+                               required>
+                    </div>
+
+                    <div class="auth-field">
+                        <label for="registerPassword">Password</label>
+                        <input type="password"
+                               id="registerPassword"
+                               name="password"
+                               placeholder="Create a password"
+                               required>
+                    </div>
+
+                    <div class="auth-field">
+                        <label for="confirmPassword">Confirm password</label>
+                        <input type="password"
+                               id="confirmPassword"
+                               name="confirmPassword"
+                               placeholder="Repeat your password"
+                               required>
+                    </div>
+
+                    <button type="submit" class="auth-submit">
+                        Create account
+                    </button>
+
+                </form>
+
+                <p class="auth-switch">
+                    Already have an account?
+                    <button type="button" id="showLogin">
+                        Log in
+                    </button>
+                </p>
+
+                <button type="button" class="auth-back" id="authBackRegister">
+                    ← Back to the app
+                </button>
+
+            </div>
+
+            <p id="authMessage"
+               class="auth-message"
+               role="status"
+               aria-live="polite"
+               hidden>
+            </p>
+
+        </div>
+
+    </div>
 
 
     <!-- Hidden game assets.

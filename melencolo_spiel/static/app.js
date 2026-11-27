@@ -1,4 +1,7 @@
 ﻿/*RESPONSIVE MELENCOLO*/
+// API base URL
+const API_BASE_URL = window.location.origin;
+
 const processButton = document.getElementById("processBtn");
 const startButton = document.getElementById("startBtn");
 
@@ -18,10 +21,28 @@ const table = document.getElementById("table");
 
 const hourGlass = document.getElementById("hourglass");
 
-const myGames = document.getElementById("myGames");
 const sidebar = document.getElementById("sidebar");
 const btnPlusMain = document.getElementById("add-root");
 const treeEl = document.querySelector('#tree');
+
+// Authentication elements
+const authOverlay = document.getElementById("authOverlay");
+
+const loginView = document.getElementById("loginView");
+const registerView = document.getElementById("registerView");
+
+const myGamesLink = document.getElementById("myGames");
+
+const showRegisterButton = document.getElementById("showRegister");
+const showLoginButton = document.getElementById("showLogin");
+
+const authBackButton = document.getElementById("authBack");
+const authBackRegisterButton = document.getElementById("authBackRegister");
+
+const loginForm = document.getElementById("loginForm");
+const registerForm = document.getElementById("registerForm");
+
+const authMessage = document.getElementById("authMessage");
 
 // Store only the icon markup, without duplicating the ID
 const hourGlassHTML = hourGlass.innerHTML.trim();
@@ -449,10 +470,6 @@ document.addEventListener("DOMContentLoaded", () => {
    SIDEBAR
    ================================================================ */
 
-myGames.onclick = () => {
-    sidebar.classList.toggle("open");
-};
-
 
 btnPlusMain.addEventListener("click", () => {
     // Avoid creating multiple unfinished root inputs
@@ -670,3 +687,206 @@ function hideItems() {
     btnSave.classList.remove("show-btn");
     btnSave.classList.add("hide");
 }
+
+/* ===============================================================
+   AUTHENTICATION UI
+   =============================================================== */
+function showAuthMessage(message, type) {
+    authMessage.textContent = message;
+    authMessage.className = `auth-message ${type}`;
+    authMessage.hidden = false;
+}
+
+function clearAuthMessage() {
+    authMessage.textContent = "";
+    authMessage.className = "auth-message";
+    authMessage.hidden = true;
+}
+
+// Open authentication overlay
+function openLogin() {
+    authOverlay.hidden = false;
+
+    loginView.hidden = false;
+    registerView.hidden = true;
+}
+
+// Open registration view
+function openRegister() {
+    authOverlay.hidden = false;
+
+    loginView.hidden = true;
+    registerView.hidden = false;
+}
+
+// Close authentication overlay
+function closeAuth() {
+    authOverlay.hidden = true;
+
+    loginView.hidden = false;
+    registerView.hidden = true;
+}
+
+function openMyGames() {
+    console.log("USER AUTHENTICATED: now it's time to load games")
+}
+
+function handleMyGames() {
+    const accessToken = sessionStorage.getItem("access_token");
+
+    if (accessToken) {
+        openMyGames();
+    } else {
+        openLogin();
+        closeAuth();
+        openMyGames();
+    }
+}
+
+// ===============================================================
+// LOGIN
+// ===============================================================
+
+loginForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    clearAuthMessage();
+
+    const email = document.getElementById("loginEmail").value.trim();
+    const password = document.getElementById("loginPassword").value;
+
+    const submitButton = loginForm.querySelector('button[type="submit"]');
+
+    submitButton.disabled = true;
+    submitButton.textContent = "Logging in...";
+
+    try {
+        const response = await fetch(`${API_BASE_URL}/auth/login`, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({ email, password })
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.detail || "Login failed.");
+        }
+
+        // Store tokens for subsequent authenticated requests
+        sessionStorage.setItem("access_token", data.access_token);
+        sessionStorage.setItem("refresh_token", data.refresh_token);
+
+        // Store basic user information
+        sessionStorage.setItem("user", JSON.stringify(data.user));
+
+        closeAuth();
+
+        loginForm.reset();
+
+        console.log("Login successful:", data.user);
+
+        // My Games will be connected in the next implementation step.
+
+    } catch (error) {
+        showAuthMessage(error.message || "Unable to connect to the server.", "error");
+
+    } finally {
+        submitButton.disabled = false;
+        submitButton.textContent = "Log in";
+    }
+});
+
+// ===============================================================
+// REGISTER
+// ===============================================================
+
+registerForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    clearAuthMessage();
+
+    const email = document.getElementById("registerEmail").value.trim();
+    const password = document.getElementById("registerPassword").value;
+    const confirmPassword = document.getElementById("confirmPassword").value;
+
+    if (password !== confirmPassword) {
+        showAuthMessage("The passwords do not match.", "error");
+        return;
+    }
+
+    const submitButton = registerForm.querySelector('button[type="submit"]');
+
+    submitButton.disabled = true;
+    submitButton.textContent = "Creating account...";
+
+    try {
+        const response = await fetch(`${API_BASE_URL}/auth/register`, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({ email, password })
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.detail || "Registration failed.");
+        }
+
+        registerForm.reset();
+
+        // Switch to login after successful registration
+        openLogin();
+
+        showAuthMessage(
+            "Registration successful! You can now log in.",
+            "success"
+        );
+
+    } catch (error) {
+        showAuthMessage(error.message || "Unable to connect to the server.", "error");
+
+    } finally {
+        submitButton.disabled = false;
+        submitButton.textContent = "Create account";
+    }
+});
+
+
+// ===============================================================
+// EVENT LISTENERS
+// ===============================================================
+
+// My Games -> Login
+myGamesLink.addEventListener("click", (event) => {
+    // sidebar.classList.toggle("open");
+    event.preventDefault();
+    openLogin();
+});
+
+
+// Login -> Register
+showRegisterButton.addEventListener("click", () => {
+    openRegister();
+});
+
+
+// Register -> Login
+showLoginButton.addEventListener("click", () => {
+    openLogin();
+});
+
+
+// Back to application from Login
+authBackButton.addEventListener("click", () => {
+    closeAuth();
+});
+
+
+// Back to application from Register
+authBackRegisterButton.addEventListener("click", () => {
+    closeAuth();
+});
+
