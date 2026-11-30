@@ -44,6 +44,8 @@ const registerForm = document.getElementById("registerForm");
 
 const authMessage = document.getElementById("authMessage");
 
+const dashboard = document.querySelector(".dashboard");
+
 // Store only the icon markup, without duplicating the ID
 const hourGlassHTML = hourGlass.innerHTML.trim();
 // Hide the original HTML element
@@ -52,6 +54,9 @@ hourGlass.style.display = "none";
 let input_txt = "";
 let translation = "";
 
+/* AUTHENTICATION STATE */
+let authState = "checking";
+let currentUser = null;
 
 /* ================================================================
    PROCESS TEXT
@@ -728,18 +733,59 @@ function closeAuth() {
 }
 
 function openMyGames() {
-    console.log("USER AUTHENTICATED: now it's time to load games")
+    if (authState !== "authenticated") {
+        pendingMyGamesNavigation = true;
+        openLogin();
+        return;
+    }
+
+    sidebar.classList.toggle("open");
+    
 }
 
-function handleMyGames() {
+async function checkAuthStatus() {
     const accessToken = sessionStorage.getItem("access_token");
 
-    if (accessToken) {
-        openMyGames();
-    } else {
-        openLogin();
-        closeAuth();
-        openMyGames();
+    // No token means no authenticated session
+    if (!accessToken) {
+        authState = "unauthenticated";
+        currentUser = null;
+        sidebar.classList.remove("open");
+        return false;
+    }
+
+    try {
+        const response = await fetch(`${API_BASE_URL}/auth/me`, {
+            method: "GET",
+            headers: {
+                "Authorization": `Bearer ${accessToken}`
+            }
+        });
+
+        if (!response.ok) {
+            throw new Error("Session invalid");
+        }
+
+        const user = await response.json();
+
+        // Session is valid
+        authState = "authenticated";
+        currentUser = user;
+
+        sessionStorage.setItem("user", JSON.stringify(user));
+
+        return true;
+
+    } catch (error) {
+        // Invalid or expired session
+        authState = "unauthenticated";
+        currentUser = null;
+
+        sessionStorage.removeItem("access_token");
+        sessionStorage.removeItem("refresh_token");
+        sessionStorage.removeItem("user");
+
+        return false;
     }
 }
 
@@ -784,6 +830,10 @@ loginForm.addEventListener("submit", async (event) => {
         closeAuth();
 
         loginForm.reset();
+
+        if (pendingMyGamesNavigation)
+            sidebar.classList.toggle("open");
+        pendingMyGamesNavigation = false;
 
         console.log("Login successful:", data.user);
 
@@ -860,10 +910,10 @@ registerForm.addEventListener("submit", async (event) => {
 // ===============================================================
 
 // My Games -> Login
-myGamesLink.addEventListener("click", (event) => {
-    // sidebar.classList.toggle("open");
+myGamesLink.addEventListener("click", async (event) => {
     event.preventDefault();
-    openLogin();
+    await checkAuthStatus();
+    openMyGames();
 });
 
 
@@ -890,3 +940,10 @@ authBackRegisterButton.addEventListener("click", () => {
     closeAuth();
 });
 
+// Check authentication when the app starts
+document.addEventListener("click", async () => {
+    //await checkAuthStatus();
+
+    //console.log("Authentication state:", authState);
+    //console.log("Current user:", currentUser);
+});
