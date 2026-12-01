@@ -486,20 +486,28 @@ btnPlusMain.addEventListener("click", () => {
     createRootEditor(null);
 });
 
+
 function createRootEditor(parentItem) {
     const item = document.createElement("div");
     item.className = "tree-item row-editor";
-    if (parentItem === null) {
-        item.dataset.parentID = 0;
-    }
-    else {
-        item.dataset.parentID = Number(parentItem.dataset.parentID) + 1;
-    };
+
+    // Hierarchy level is purely visual.
+    const level = parentItem
+        ? Number(parentItem.dataset.level) + 1
+        : 0;
+
+    // Actual database parent ID.
+    const parentId = parentItem
+        ? parentItem.dataset.dbId || null
+        : null;
+
+    item.dataset.level = level;
+    item.dataset.parentId = parentId ?? "";
 
     const input = document.createElement("input");
     input.type = "text";
     input.placeholder = "Enter section name...";
-    input.setAttribute("aria-label", "New root section name");
+    input.setAttribute("aria-label", "New section name");
 
     const row = document.createElement("div");
     row.className = "tree-row";
@@ -509,20 +517,17 @@ function createRootEditor(parentItem) {
 
     item.append(input);
 
+    // Insert at the top of the selected hierarchy.
     if (parentItem === null) {
-        // Insert at the top of the tree
-        treeEl.prepend(item);
-    }
-    else {
+        treeEl.append(item);
+    } else {
         const parentChildren = parentItem.querySelector(
             ":scope > .tree-children"
         );
-        // Insert at the top of the tree
-        parentChildren.prepend(item);
+        parentChildren.append(item);
     }
 
     input.focus();
-
 
     let finished = false;
 
@@ -531,7 +536,6 @@ function createRootEditor(parentItem) {
 
         const label = input.value.trim();
 
-        // Don't create an empty section
         if (!label) {
             item.remove();
             return;
@@ -539,7 +543,7 @@ function createRootEditor(parentItem) {
 
         finished = true;
 
-        // Create the root section button// Create the section button
+        // Tree item button
         const rowButton = document.createElement("button");
         rowButton.type = "button";
         rowButton.className = "root-section-button";
@@ -548,10 +552,10 @@ function createRootEditor(parentItem) {
         title.className = "root-section-title";
         title.textContent = label;
 
-        // Show parent ID
-        const parentID = document.createElement("span");
-        parentID.className = "parent-id";
-        parentID.textContent = `ID: ${item.dataset.parentID}`;
+        // Display visual level, not database ID.
+        const levelLabel = document.createElement("span");
+        levelLabel.className = "parent-id";
+        levelLabel.textContent = `Level: ${level}`;
 
         // Add subsection button
         const addSubsection = document.createElement("button");
@@ -561,7 +565,7 @@ function createRootEditor(parentItem) {
         addSubsection.title = "Add subsection";
         addSubsection.setAttribute("aria-label", "Add subsection");
 
-        // Save button
+        // Small save button
         const saveButton = document.createElement("button");
         saveButton.type = "button";
         saveButton.className = "save-section";
@@ -569,31 +573,106 @@ function createRootEditor(parentItem) {
         saveButton.title = "Save section";
         saveButton.setAttribute("aria-label", "Save section");
 
-        // This is meant to append the label to the button
         rowButton.appendChild(title);
-        // Build horizontal row
-        row.replaceChildren(rowButton, parentID, addSubsection, saveButton);
+        row.replaceChildren(
+            rowButton,
+            levelLabel,
+            addSubsection,
+            saveButton
+        );
 
-        // Replace editor with section and child container
         item.classList.remove("row-editor");
         item.replaceChildren(row, children);
 
-        // Example: create a new subsection editor
+        // Add child section
         addSubsection.addEventListener("click", () => {
             createRootEditor(item);
-            console.log("LIVELLO: " + item.dataset.parentID.toString());
         });
 
-        // Connect your database-saving logic here
-        saveButton.addEventListener("click", () => {
-            console.log("SAVE TO DB:", {
-                label,
-                magnitude: 0
-            });
+        // Save empty tree record to database
+        saveButton.addEventListener("click", async () => {
+            if (item.dataset.dbId) {
+                console.log("Already saved:", item.dataset.dbId);
+                return;
+            }
+
+            const accessToken = sessionStorage.getItem("access_token");
+
+            if (!accessToken) {
+                alert("Please log in before saving a tree item.");
+                return;
+            }
+
+            // Parent must exist in the database first.
+            if (parentItem && !parentItem.dataset.dbId) {
+                alert("Please save the parent section first.");
+                return;
+            }
+
+            // Calculate sibling sort order.
+            const siblings = Array.from(item.parentElement.children)
+                .filter(child =>
+                    child.classList.contains("tree-item") &&
+                    !child.classList.contains("row-editor")
+                );
+
+            const sortOrder = siblings.indexOf(item);
+
+            saveButton.disabled = true;
+            saveButton.textContent = "⏳";
+
+            try {
+                const response = await fetch(
+                    `${API_BASE_URL}/api/games/tree-item`,
+                    {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/json",
+                            "Authorization": `Bearer ${accessToken}`
+                        },
+                        body: JSON.stringify({
+                            title: label,
+                            parent_id: parentItem
+                                ? Number(parentItem.dataset.dbId)
+                                : null,
+                            sort_order: sortOrder
+                        })
+                    }
+                );
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(
+                        data.detail || "Unable to save tree item."
+                    );
+                }
+
+                // Store the permanent database identity.
+                item.dataset.dbId = data.id;
+                item.dataset.parentId = parentItem
+                    ? parentItem.dataset.dbId
+                    : "";
+                item.dataset.sortOrder = sortOrder;
+
+                saveButton.textContent = "✓";
+                saveButton.title = "Saved";
+                saveButton.disabled = true;
+
+                console.log("TREE ITEM SAVED:", data);
+
+            } catch (error) {
+                console.error("Tree item save failed:", error);
+
+                alert(error.message || "Unable to save tree item.");
+
+                saveButton.disabled = false;
+                saveButton.textContent = "💾";
+            }
         });
     }
 
-    input.addEventListener("keydown", (event) => {
+    input.addEventListener("keydown", event => {
         if (event.key === "Enter") {
             event.preventDefault();
             finishEditing();
@@ -604,9 +683,9 @@ function createRootEditor(parentItem) {
         }
     });
 
-    // Finish editing if the user clicks or tabs away
     input.addEventListener("blur", finishEditing);
 }
+
 
 function createSubsectionEditor(parentItem) {
     const input = document.createElement("input");
