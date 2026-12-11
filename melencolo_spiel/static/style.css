@@ -634,6 +634,10 @@ body {
         border-color: #75a0ff;
     }
 
+.tree-item.is-selected {
+    outline: 2px solid #84119c;
+    outline-offset: 2px;
+}
 
 /* Each tree item contains a row and a children container */
 /*.tree-item {

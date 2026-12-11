@@ -58,6 +58,16 @@ let translation = "";
 let authState = "checking";
 let currentUser = null;
 
+// Current learning session data
+let sessionGermanText = "";
+let sessionEnglishText = "";
+let sessionAlignedPairs = [];
+let selectedGamePairs = [];
+
+// Currently selected destination in My Games
+let selectedGameId = null;
+let selectedTreeItem = null;
+
 /* ================================================================
    PROCESS TEXT
    ================================================================ */
@@ -69,6 +79,11 @@ processButton.onclick = async () => {
     processButton.disabled = true;
 
     input_txt = txt_area.value;
+    sessionGermanText = input_txt;
+
+    sessionEnglishText = "";
+    sessionAlignedPairs = [];
+    selectedGamePairs = [];
 
     /*
         Clear previous table contents before adding the new result.
@@ -124,9 +139,10 @@ processButton.onclick = async () => {
         const data = await res.json();
 
         translation = data.translation;
+        sessionEnglishText = data.translation;
+        sessionAlignedPairs = data.pairs;
 
         console.log(data);
-
 
         data.pairs.forEach((pair, index) => {
 
@@ -248,6 +264,7 @@ startButton.onclick = async () => {
 
 
     console.log("Selected pairs:", selected);
+    selectedGamePairs = [...selected];
 
 
     /*
@@ -351,6 +368,92 @@ startButton.onclick = async () => {
 
 btnSave.onclick = async () => {
 
+    const accessToken = sessionStorage.getItem("access_token");
+
+    // Check authentication.
+    if (!accessToken) {
+        alert("Please log in before saving a game session.");
+        return;
+    }
+
+    // Check that a destination has been selected.
+    if (!selectedGameId) {
+        alert("Please select a saved subsection in My Games first.");
+        return;
+    }
+
+    // Check that session data exists.
+    if (!sessionGermanText || !sessionEnglishText) {
+        alert("Please process a German text before saving.");
+        return;
+    }
+
+    if (!sessionAlignedPairs.length) {
+        alert("No alignment data is available.");
+        return;
+    }
+
+    if (!selectedGamePairs.length) {
+        alert("Please select at least one vocabulary pair.");
+        return;
+    }
+
+    const originalText = btnSave.innerHTML;
+
+    btnSave.disabled = true;
+    btnSave.innerHTML =
+    `<span class="material-symbols-outlined">${hourGlassHTML}</span>`;
+
+    //btnSave.textContent = "Saving...";
+
+    try {
+
+        const response = await fetch(
+            `${API_BASE_URL}/api/games/${selectedGameId}/save-session`,
+            {
+                method: "POST",
+
+                headers: {
+                    "Content-Type": "application/json",
+                    "Authorization": `Bearer ${accessToken}`
+                },
+
+                body: JSON.stringify({
+                    de: sessionGermanText,
+                    en: sessionEnglishText,
+                    note: null,
+                    aligned_pairs: sessionAlignedPairs,
+                    game_pairs: selectedGamePairs
+                })
+            }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(
+                data.detail || "Unable to save the game session."
+            );
+        }
+
+        alert("Game session saved successfully!");
+
+        console.log("Saved game session:", data.game);
+
+    } catch (error) {
+
+        console.error("Save session error:", error);
+
+        alert(
+            "Unable to save the game session.\n\n" +
+            error.message
+        );
+
+    } finally {
+
+        btnSave.disabled = false;
+        btnSave.innerHTML = originalText;
+    }
 };
 
 /* ================================================================
@@ -580,6 +683,34 @@ function createRootEditor(parentItem) {
             addSubsection,
             saveButton
         );
+
+        rowButton.addEventListener("click", () => {
+
+            // Root sections are organizational containers, not game destinations.
+            if (Number(item.dataset.level) === 0) {
+                alert("Please select a subsection to save a game session.");
+                return;
+            }
+
+            // The tree item must already have been saved to the database.
+            if (!item.dataset.dbId) {
+                alert("Please save this tree item first using its small save button.");
+                return;
+            }
+
+            // Remove the previous selection highlight.
+            if (selectedTreeItem) {
+                selectedTreeItem.classList.remove("is-selected");
+            }
+
+            selectedTreeItem = item;
+            selectedGameId = Number(item.dataset.dbId);
+
+            item.classList.add("is-selected");
+
+            console.log("Selected game destination:", selectedGameId);
+            console.log(selectedTreeItem);
+        });
 
         item.classList.remove("row-editor");
         item.replaceChildren(row, children);
