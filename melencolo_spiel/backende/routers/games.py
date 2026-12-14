@@ -166,3 +166,34 @@ def save_game_session(
             status_code=500,
             detail="Unable to save the game session."
         )
+
+@router.get("/tree")
+def get_games_tree(
+    user=Depends(get_current_user),
+    credentials: HTTPAuthorizationCredentials = Depends(security)
+):
+    try:
+        db = create_client(SUPABASE_URL, SUPABASE_KEY)
+        db.postgrest.auth(credentials.credentials)
+
+        response = (
+            db.table("games")
+            .select("*")
+            .eq("user_id", user.id)
+            .order("sort_order")
+            .order("id")
+            .execute()
+        )
+
+        return {
+            "status": "ok",
+            "games": response.data or []
+        }
+
+    except Exception as e:
+        print("GET GAMES TREE ERROR:", str(e), flush=True)
+
+        raise HTTPException(
+            status_code=500,
+            detail="Unable to load your games."
+        )

@@ -577,8 +577,6 @@ document.addEventListener("DOMContentLoaded", () => {
 /* ================================================================
    SIDEBAR
    ================================================================ */
-
-
 btnPlusMain.addEventListener("click", () => {
     // Avoid creating multiple unfinished root inputs
     if (treeEl.querySelector(".root-editor")) {
@@ -588,7 +586,6 @@ btnPlusMain.addEventListener("click", () => {
 
     createRootEditor(null);
 });
-
 
 function createRootEditor(parentItem) {
     const item = document.createElement("div");
@@ -686,30 +683,32 @@ function createRootEditor(parentItem) {
 
         rowButton.addEventListener("click", () => {
 
-            // Root sections are organizational containers, not game destinations.
-            if (Number(item.dataset.level) === 0) {
-                alert("Please select a subsection to save a game session.");
-                return;
-            }
+            selectTreeItem();
 
-            // The tree item must already have been saved to the database.
-            if (!item.dataset.dbId) {
-                alert("Please save this tree item first using its small save button.");
-                return;
-            }
+            //// Root sections are organizational containers, not game destinations.
+            //if (Number(item.dataset.level) === 0) {
+            //    alert("Please select a subsection to save a game session.");
+            //    return;
+            //}
 
-            // Remove the previous selection highlight.
-            if (selectedTreeItem) {
-                selectedTreeItem.classList.remove("is-selected");
-            }
+            //// The tree item must already have been saved to the database.
+            //if (!item.dataset.dbId) {
+            //    alert("Please save this tree item first using its small save button.");
+            //    return;
+            //}
 
-            selectedTreeItem = item;
-            selectedGameId = Number(item.dataset.dbId);
+            //// Remove the previous selection highlight.
+            //if (selectedTreeItem) {
+            //    selectedTreeItem.classList.remove("is-selected");
+            //}
 
-            item.classList.add("is-selected");
+            //selectedTreeItem = item;
+            //selectedGameId = Number(item.dataset.dbId);
 
-            console.log("Selected game destination:", selectedGameId);
-            console.log(selectedTreeItem);
+            //item.classList.add("is-selected");
+
+            //console.log("Selected game destination:", selectedGameId);
+            //console.log(selectedTreeItem);
         });
 
         item.classList.remove("row-editor");
@@ -817,61 +816,262 @@ function createRootEditor(parentItem) {
     input.addEventListener("blur", finishEditing);
 }
 
+function selectTreeItem(item) {
 
-function createSubsectionEditor(parentItem) {
-    const input = document.createElement("input");
-    input.type = "text";
-    input.placeholder = "Enter subsection name...";
-    input.setAttribute("aria-label", "New subsection name");
-
-    // Insert the subsection immediately after its parent
-    const subsection = document.createElement("div");
-    subsection.className = "tree-item subsection-editor";
-    subsection.dataset.magnitude =
-        Number(parentItem.dataset.magnitude) + 1;
-
-    subsection.appendChild(input);
-    parentItem.after(subsection);
-
-    input.focus();
-
-    function finishSubsection() {
-        if (!subsection.isConnected) return;
-
-        const label = input.value.trim();
-
-        if (!label) {
-            subsection.remove();
-            return;
-        }
-
-        const button = document.createElement("button");
-        button.type = "button";
-        button.className = "subsection-button";
-        button.textContent = label;
-
-        subsection.classList.remove("subsection-editor");
-        subsection.replaceChildren(button);
-
-        // TODO: Add subsection persistence here.
+    if (Number(item.dataset.level) === 0) {
+        alert("Please select a subsection to save or load a game session.");
+        return;
     }
 
-    input.addEventListener("keydown", (event) => {
-        if (event.key === "Enter") {
-            event.preventDefault();
-            finishSubsection();
-        } else if (event.key === "Escape") {
-            subsection.remove();
-        }
+    if (!item.dataset.dbId) {
+        alert("Please save this tree item first.");
+        return;
+    }
+
+    if (selectedTreeItem) {
+        selectedTreeItem.classList.remove("is-selected");
+    }
+
+    selectedTreeItem = item;
+    selectedGameId = Number(item.dataset.dbId);
+
+    item.classList.add("is-selected");
+
+    console.log("Selected game destination:", selectedGameId);
+}
+
+function renderSavedTreeItem(game, parentItem = null) {
+
+    const item = document.createElement("div");
+    item.className = "tree-item";
+
+    // Restore database identity and hierarchy.
+    const level = parentItem
+        ? Number(parentItem.dataset.level) + 1
+        : 0;
+
+    item.dataset.dbId = game.id;
+    item.dataset.parentId = game.parent_id ?? "";
+    item.dataset.level = level;
+    item.dataset.sortOrder = game.sort_order;
+
+    // Tree row
+    const row = document.createElement("div");
+    row.className = "tree-row";
+
+    const rowButton = document.createElement("button");
+    rowButton.type = "button";
+    rowButton.className = "root-section-button";
+
+    const title = document.createElement("span");
+    title.className = "root-section-title";
+    title.textContent = game.title;
+
+    const levelLabel = document.createElement("span");
+    levelLabel.className = "parent-id";
+    levelLabel.textContent = `Level: ${level}`;
+
+    rowButton.append(title);
+
+    // Add subsection button
+    const addSubsection = document.createElement("button");
+    addSubsection.type = "button";
+    addSubsection.className = "add-subsection";
+    addSubsection.textContent = "+";
+    addSubsection.title = "Add subsection";
+    addSubsection.setAttribute("aria-label", "Add subsection");
+
+    // Already-saved database item
+    const saveButton = document.createElement("button");
+    saveButton.type = "button";
+    saveButton.className = "save-section";
+    saveButton.textContent = "✓";
+    saveButton.title = "Already saved";
+    saveButton.setAttribute("aria-label", "Already saved");
+    saveButton.disabled = true;
+
+    row.replaceChildren(
+        rowButton,
+        levelLabel,
+        addSubsection,
+        saveButton
+    );
+
+    // Child container
+    const children = document.createElement("div");
+    children.className = "tree-children";
+
+    item.replaceChildren(row, children);
+
+    // Select this item as a session destination.
+    rowButton.addEventListener("click", () => {
+        selectTreeItem(item);
     });
 
-    input.addEventListener("blur", finishSubsection);
+    // Create a new child under this item.
+    addSubsection.addEventListener("click", () => {
+        createRootEditor(item);
+    });
+
+    // Insert into the correct hierarchy.
+    if (parentItem === null) {
+        treeEl.append(item);
+    } else {
+        const parentChildren = parentItem.querySelector(
+            ":scope > .tree-children"
+        );
+
+        parentChildren.append(item);
+    }
+
+    return item;
 }
+
+async function loadSavedGamesTree() {
+
+    const accessToken = sessionStorage.getItem("access_token");
+
+    if (!accessToken) {
+        console.log("No authenticated user. Tree not loaded.");
+        return;
+    }
+
+    try {
+
+        const response = await fetch(
+            `${API_BASE_URL}/api/games/tree`,
+            {
+                method: "GET",
+                headers: {
+                    "Authorization": `Bearer ${accessToken}`
+                }
+            }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(
+                data.detail || "Unable to load saved games."
+            );
+        }
+
+        if (data.status !== "ok") {
+            throw new Error("Invalid tree response.");
+        }
+
+        const games = data.games || [];
+
+        // Clear the existing tree before rebuilding it.
+        treeEl.replaceChildren();
+
+        // Reset the current selection.
+        selectedGameId = null;
+        selectedTreeItem = null;
+
+        // Sort by sibling order, then by database ID.
+        games.sort((a, b) =>
+            a.sort_order - b.sort_order || a.id - b.id
+        );
+
+        // First pass: create all tree elements.
+        const itemMap = new Map();
+
+        games.forEach(game => {
+            const item = renderSavedTreeItem(game, null);
+            itemMap.set(Number(game.id), item);
+        });
+
+        // Second pass: put every non-root item under its parent.
+        games.forEach(game => {
+
+            if (game.parent_id === null) {
+                return;
+            }
+
+            const item = itemMap.get(Number(game.id));
+            const parentItem = itemMap.get(Number(game.parent_id));
+
+            if (!parentItem) {
+                console.warn(
+                    "Missing parent for tree item:",
+                    game
+                );
+                return;
+            }
+
+            const parentChildren = parentItem.querySelector(
+                ":scope > .tree-children"
+            );
+
+            parentChildren.append(item);
+        });
+
+        console.log("Saved games tree loaded:", games);
+
+    } catch (error) {
+
+        console.error("Tree loading failed:", error);
+
+        alert(
+            "Unable to load your saved games.\n\n" +
+            error.message
+        );
+    }
+}
+//function createSubsectionEditor(parentItem) {
+//    const input = document.createElement("input");
+//    input.type = "text";
+//    input.placeholder = "Enter subsection name...";
+//    input.setAttribute("aria-label", "New subsection name");
+
+//    // Insert the subsection immediately after its parent
+//    const subsection = document.createElement("div");
+//    subsection.className = "tree-item subsection-editor";
+//    subsection.dataset.magnitude =
+//        Number(parentItem.dataset.magnitude) + 1;
+
+//    subsection.appendChild(input);
+//    parentItem.after(subsection);
+
+//    input.focus();
+
+//    function finishSubsection() {
+//        if (!subsection.isConnected) return;
+
+//        const label = input.value.trim();
+
+//        if (!label) {
+//            subsection.remove();
+//            return;
+//        }
+
+//        const button = document.createElement("button");
+//        button.type = "button";
+//        button.className = "subsection-button";
+//        button.textContent = label;
+
+//        subsection.classList.remove("subsection-editor");
+//        subsection.replaceChildren(button);
+
+//        // TODO: Add subsection persistence here.
+//    }
+
+//    input.addEventListener("keydown", (event) => {
+//        if (event.key === "Enter") {
+//            event.preventDefault();
+//            finishSubsection();
+//        } else if (event.key === "Escape") {
+//            subsection.remove();
+//        }
+//    });
+
+//    input.addEventListener("blur", finishSubsection);
+//}
 
 /* ================================================================
    HIDE ALL SECONDARY UI
    ================================================================ */
-
 function hideItems() {
 
     txt_area.classList.remove("show-grid");
@@ -942,61 +1142,66 @@ function closeAuth() {
     registerView.hidden = true;
 }
 
-function openMyGames() {
+async function openMyGames() {
+    authState = await checkAuthStatus();
+    console.log("twice");
     if (authState !== "authenticated") {
+        console.log("APP STATE UNAUTHENTICATED: " + authState);
         pendingMyGamesNavigation = true;
         openLogin();
-        return;
     }
-
-    sidebar.classList.toggle("open");
-    
+    if (authState === "authenticated") {
+        console.log("APP STATE AUTHENTICATED: " + authState);
+        await loadSavedGamesTree();
+        sidebar.classList.toggle("open");
+    }
 }
-
-async function checkAuthStatus() {
-    const accessToken = sessionStorage.getItem("access_token");
-
+ async function checkAuthStatus() {
     // No token means no authenticated session
-    if (!accessToken) {
+    if (!sessionStorage.getItem("access_token")) {
         authState = "unauthenticated";
         currentUser = null;
         sidebar.classList.remove("open");
-        return false;
+        return authState;
     }
+    else {
+        const accessToken = sessionStorage.getItem("access_token");
+        try {
+            const response = await fetch(`${API_BASE_URL}/auth/me`, {
+                method: "GET",
+                headers: {
+                    "Authorization": `Bearer ${accessToken}`
+                }
+            });
 
-    try {
-        const response = await fetch(`${API_BASE_URL}/auth/me`, {
-            method: "GET",
-            headers: {
-                "Authorization": `Bearer ${accessToken}`
+            if (!response.ok) {
+                throw new Error("Session invalid");
             }
-        });
 
-        if (!response.ok) {
-            throw new Error("Session invalid");
+            const user = await response.json();
+
+            // Session is valid
+            authState = "authenticated";
+            currentUser = user;
+
+            sessionStorage.setItem("user", JSON.stringify(user));
+
+            return authState;
+
+        } catch (error) {
+            // Invalid or expired session
+            authState = "unauthenticated";
+            currentUser = null;
+
+            sessionStorage.removeItem("access_token");
+            sessionStorage.removeItem("refresh_token");
+            sessionStorage.removeItem("user");
+
+            return authState;
+
         }
-
-        const user = await response.json();
-
-        // Session is valid
-        authState = "authenticated";
-        currentUser = user;
-
-        sessionStorage.setItem("user", JSON.stringify(user));
-
-        return true;
-
-    } catch (error) {
-        // Invalid or expired session
-        authState = "unauthenticated";
-        currentUser = null;
-
-        sessionStorage.removeItem("access_token");
-        sessionStorage.removeItem("refresh_token");
-        sessionStorage.removeItem("user");
-
-        return false;
     }
+    
 }
 
 // ===============================================================
@@ -1042,12 +1247,12 @@ loginForm.addEventListener("submit", async (event) => {
         loginForm.reset();
 
         if (pendingMyGamesNavigation)
-            sidebar.classList.toggle("open");
+            //sidebar.classList.toggle("open");
         pendingMyGamesNavigation = false;
-
-        console.log("Login successful:", data.user);
-
-        // My Games will be connected in the next implementation step.
+        authState = "authenticated";
+        //console.log("Login successful:", data.access_token);
+        
+        openMyGames();
 
     } catch (error) {
         showAuthMessage(error.message || "Unable to connect to the server.", "error");
@@ -1122,7 +1327,13 @@ registerForm.addEventListener("submit", async (event) => {
 // My Games -> Login
 myGamesLink.addEventListener("click", async (event) => {
     event.preventDefault();
-    await checkAuthStatus();
+    //authValue = await checkAuthStatus();
+    //console.log("AUTH VALUE: " + authValue);
+    //console.log("USER STATUS: " + authState);
+    //if (authState === "authenticated") {
+    //    console.log("USER IS AUTHENTICATED !!");
+    //    await loadSavedGamesTree();
+    //}
     openMyGames();
 });
 
