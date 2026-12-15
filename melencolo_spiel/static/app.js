@@ -46,6 +46,8 @@ const authMessage = document.getElementById("authMessage");
 
 const dashboard = document.querySelector(".dashboard");
 
+const authNavLink = document.getElementById("authNavLink");
+
 // Store only the icon markup, without duplicating the ID
 const hourGlassHTML = hourGlass.innerHTML.trim();
 // Hide the original HTML element
@@ -58,11 +60,14 @@ let translation = "";
 let authState = "checking";
 let currentUser = null;
 
-// Current learning session data
+// Current learning session data 
 let sessionGermanText = "";
 let sessionEnglishText = "";
 let sessionAlignedPairs = [];
 let selectedGamePairs = [];
+
+let gamesTreeLoaded = false;
+let gamesTreeUserId = null;
 
 // Currently selected destination in My Games
 let selectedGameId = null;
@@ -586,7 +591,6 @@ btnPlusMain.addEventListener("click", () => {
 
     createRootEditor(null);
 });
-
 function createRootEditor(parentItem) {
     const item = document.createElement("div");
     item.className = "tree-item row-editor";
@@ -648,14 +652,11 @@ function createRootEditor(parentItem) {
         rowButton.type = "button";
         rowButton.className = "root-section-button";
 
+        const toggle = addAccordionToggle(item, children);
+
         const title = document.createElement("span");
         title.className = "root-section-title";
         title.textContent = label;
-
-        // Display visual level, not database ID.
-        const levelLabel = document.createElement("span");
-        levelLabel.className = "parent-id";
-        levelLabel.textContent = `Level: ${level}`;
 
         // Add subsection button
         const addSubsection = document.createElement("button");
@@ -676,14 +677,14 @@ function createRootEditor(parentItem) {
         rowButton.appendChild(title);
         row.replaceChildren(
             rowButton,
-            levelLabel,
+            toggle,
             addSubsection,
             saveButton
         );
 
         rowButton.addEventListener("click", () => {
 
-            selectTreeItem();
+            selectTreeItem(item);
 
             //// Root sections are organizational containers, not game destinations.
             //if (Number(item.dataset.level) === 0) {
@@ -815,7 +816,6 @@ function createRootEditor(parentItem) {
 
     input.addEventListener("blur", finishEditing);
 }
-
 function selectTreeItem(item) {
 
     if (Number(item.dataset.level) === 0) {
@@ -839,7 +839,28 @@ function selectTreeItem(item) {
 
     console.log("Selected game destination:", selectedGameId);
 }
+function addAccordionToggle(item, children) {
+    const toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.className = "tree-toggle";
+    toggle.textContent = "▼";
+    toggle.title = "Collapse section";
+    toggle.setAttribute("aria-label", "Collapse section");
+    toggle.setAttribute("aria-expanded", "true");
 
+    toggle.addEventListener("click", (event) => {
+        event.stopPropagation();
+
+        const isCollapsed = children.hidden;
+
+        children.hidden = !isCollapsed;
+        toggle.textContent = isCollapsed ? "▼" : "▶";
+        toggle.title = isCollapsed ? "Collapse section" : "Expand section";
+        toggle.setAttribute("aria-expanded", String(isCollapsed));
+    });
+
+    return toggle;
+}
 function renderSavedTreeItem(game, parentItem = null) {
 
     const item = document.createElement("div");
@@ -854,6 +875,12 @@ function renderSavedTreeItem(game, parentItem = null) {
     item.dataset.parentId = game.parent_id ?? "";
     item.dataset.level = level;
     item.dataset.sortOrder = game.sort_order;
+
+    // Child container must exist before creating the toggle.
+    const children = document.createElement("div");
+    children.className = "tree-children";
+
+    const toggle = addAccordionToggle(item, children);
 
     // Tree row
     const row = document.createElement("div");
@@ -892,14 +919,10 @@ function renderSavedTreeItem(game, parentItem = null) {
 
     row.replaceChildren(
         rowButton,
-        levelLabel,
+        toggle,
         addSubsection,
         saveButton
     );
-
-    // Child container
-    const children = document.createElement("div");
-    children.className = "tree-children";
 
     item.replaceChildren(row, children);
 
@@ -931,9 +954,18 @@ async function loadSavedGamesTree() {
 
     const accessToken = sessionStorage.getItem("access_token");
 
-    if (!accessToken) {
+    if (!accessToken || !currentUser) {
         console.log("No authenticated user. Tree not loaded.");
-        return;
+        return false;
+    }
+
+    // Only fetch if the current user's tree isn't already loaded.
+    if (
+        gamesTreeLoaded &&
+        gamesTreeUserId === currentUser?.id
+    ) {
+        console.log("Games tree already loaded. Using cached tree.");
+        return true;
     }
 
     try {
@@ -1009,6 +1041,13 @@ async function loadSavedGamesTree() {
 
         console.log("Saved games tree loaded:", games);
 
+        gamesTreeLoaded = true;
+        gamesTreeUserId = currentUser.id;
+
+        console.log("Games tree cached for user:", gamesTreeUserId);
+
+        return true;
+
     } catch (error) {
 
         console.error("Tree loading failed:", error);
@@ -1017,57 +1056,11 @@ async function loadSavedGamesTree() {
             "Unable to load your saved games.\n\n" +
             error.message
         );
+
+        return false;
+
     }
 }
-//function createSubsectionEditor(parentItem) {
-//    const input = document.createElement("input");
-//    input.type = "text";
-//    input.placeholder = "Enter subsection name...";
-//    input.setAttribute("aria-label", "New subsection name");
-
-//    // Insert the subsection immediately after its parent
-//    const subsection = document.createElement("div");
-//    subsection.className = "tree-item subsection-editor";
-//    subsection.dataset.magnitude =
-//        Number(parentItem.dataset.magnitude) + 1;
-
-//    subsection.appendChild(input);
-//    parentItem.after(subsection);
-
-//    input.focus();
-
-//    function finishSubsection() {
-//        if (!subsection.isConnected) return;
-
-//        const label = input.value.trim();
-
-//        if (!label) {
-//            subsection.remove();
-//            return;
-//        }
-
-//        const button = document.createElement("button");
-//        button.type = "button";
-//        button.className = "subsection-button";
-//        button.textContent = label;
-
-//        subsection.classList.remove("subsection-editor");
-//        subsection.replaceChildren(button);
-
-//        // TODO: Add subsection persistence here.
-//    }
-
-//    input.addEventListener("keydown", (event) => {
-//        if (event.key === "Enter") {
-//            event.preventDefault();
-//            finishSubsection();
-//        } else if (event.key === "Escape") {
-//            subsection.remove();
-//        }
-//    });
-
-//    input.addEventListener("blur", finishSubsection);
-//}
 
 /* ================================================================
    HIDE ALL SECONDARY UI
@@ -1143,18 +1136,35 @@ function closeAuth() {
 }
 
 async function openMyGames() {
-    authState = await checkAuthStatus();
-    console.log("twice");
+
+    if (authState !== "authenticated" || !currentUser) {
+
+        authState = await checkAuthStatus();
+
+    }
+
     if (authState !== "authenticated") {
-        console.log("APP STATE UNAUTHENTICATED: " + authState);
+
+        console.log("APP STATE UNAUTHENTICATED: ", authState);
+
         pendingMyGamesNavigation = true;
         openLogin();
+
+        return;
     }
-    if (authState === "authenticated") {
-        console.log("APP STATE AUTHENTICATED: " + authState);
-        await loadSavedGamesTree();
-        sidebar.classList.toggle("open");
+    
+    console.log("APP STATE AUTHENTICATED: ", authState);
+
+    //Loads from Supabase only if not already cached
+
+    const loaded = await loadSavedGamesTree();
+
+    if (!loaded) {
+        return;
     }
+
+    sidebar.classList.toggle("open");
+
 }
  async function checkAuthStatus() {
     // No token means no authenticated session
@@ -1162,6 +1172,15 @@ async function openMyGames() {
         authState = "unauthenticated";
         currentUser = null;
         sidebar.classList.remove("open");
+
+        gamesTreeLoaded = false;
+        gamesTreeUserId = null;
+
+        selectedGameId = null;
+        selectedTreeItem = null;
+
+        treeEl.replaceChildren();
+
         return authState;
     }
     else {
@@ -1183,6 +1202,7 @@ async function openMyGames() {
             // Session is valid
             authState = "authenticated";
             currentUser = user;
+            updateAuthNav();
 
             sessionStorage.setItem("user", JSON.stringify(user));
 
@@ -1197,6 +1217,14 @@ async function openMyGames() {
             sessionStorage.removeItem("refresh_token");
             sessionStorage.removeItem("user");
 
+            gamesTreeLoaded = false;
+            gamesTreeUserId = null;
+
+            selectedGameId = null;
+            selectedTreeItem = null;
+
+            treeEl.replaceChildren();
+
             return authState;
 
         }
@@ -1205,7 +1233,7 @@ async function openMyGames() {
 }
 
 // ===============================================================
-// LOGIN
+// LOGIN / LOGOUT
 // ===============================================================
 
 loginForm.addEventListener("submit", async (event) => {
@@ -1262,6 +1290,50 @@ loginForm.addEventListener("submit", async (event) => {
         submitButton.textContent = "Log in";
     }
 });
+
+authNavLink.addEventListener("click", async (event) => {
+    event.preventDefault();
+
+    // If authenticated, log out.
+    if (authState === "authenticated") {
+
+        sessionStorage.removeItem("access_token");
+        sessionStorage.removeItem("refresh_token");
+        sessionStorage.removeItem("user");
+
+        authState = "unauthenticated";
+        currentUser = null;
+
+        // Close and clear My Games.
+        sidebar.classList.remove("open");
+        treeEl.replaceChildren();
+
+        // Reset tree/session selection.
+        selectedGameId = null;
+        selectedTreeItem = null;
+
+        // Reset tree cache, if you implemented it.
+        gamesTreeLoaded = false;
+        gamesTreeUserId = null;
+
+        updateAuthNav();
+
+        console.log("User logged out.");
+        return;
+    }
+
+    // If not authenticated, open the login panel.
+    openLogin();
+});
+function updateAuthNav() {
+    if (authState === "authenticated") {
+        authNavLink.textContent = "Log out";
+        authNavLink.setAttribute("aria-label", "Log out");
+    } else {
+        authNavLink.textContent = "Log in";
+        authNavLink.setAttribute("aria-label", "Log in");
+    }
+}
 
 // ===============================================================
 // REGISTER
@@ -1327,13 +1399,6 @@ registerForm.addEventListener("submit", async (event) => {
 // My Games -> Login
 myGamesLink.addEventListener("click", async (event) => {
     event.preventDefault();
-    //authValue = await checkAuthStatus();
-    //console.log("AUTH VALUE: " + authValue);
-    //console.log("USER STATUS: " + authState);
-    //if (authState === "authenticated") {
-    //    console.log("USER IS AUTHENTICATED !!");
-    //    await loadSavedGamesTree();
-    //}
     openMyGames();
 });
 
@@ -1363,8 +1428,5 @@ authBackRegisterButton.addEventListener("click", () => {
 
 // Check authentication when the app starts
 document.addEventListener("click", async () => {
-    //await checkAuthStatus();
 
-    //console.log("Authentication state:", authState);
-    //console.log("Current user:", currentUser);
 });

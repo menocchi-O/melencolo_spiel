@@ -493,11 +493,15 @@ body {
     bottom: 0;
     width: 260px;
     z-index: 1001;
+
+    display: flex;
+    flex-direction: column;
+
     background: #19283f;
     color: #eef4ff;
     transform: translateX(-100%);
     transition: transform 0.25s ease;
-    scroll-behavior: auto;
+    overflow: hidden;
 }
 
     .sidebar.open {
@@ -505,6 +509,7 @@ body {
     }
 
 .add-root {
+    flex-shrink: 0;
     width: 100%;
     border: 0;
     border-radius: 9px;
@@ -524,12 +529,40 @@ body {
 /* ================================================================
    TREE ITEMS — UNIFIED BUTTON STYLE
    ================================================================ */
-
+.tree {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+}
 .tree-item {
     display: block;
     margin: 5px 0;
     padding: 0;
     border-radius: 9px;
+}
+
+.tree-toggle {
+    flex-shrink: 0;
+    width: 22px;
+    height: 28px;
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: #eef4ff;
+    cursor: pointer;
+    font-size: 11px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+    .tree-toggle:hover {
+        color: #8eb3ff;
+    }
+
+.tree-children[hidden] {
+    display: none !important;
 }
 
 /* The row looks like one unified button */
@@ -640,90 +673,6 @@ body {
     outline-offset: 2px;
 }
 
-/* Each tree item contains a row and a children container */
-/*.tree-item {
-    display: block;
-    margin: 5px 0;
-    padding: 0;
-    border-radius: 6px;
-}*/
-
-/* Horizontal layout for label, ID, and buttons */
-/*.tree-row {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    width: 100%;
-    min-width: 0;
-}*/
-
-/* Section label takes up remaining space */
-/*.root-section-button {
-    flex: 1;
-    min-width: 0;
-    text-align: left;
-    padding: 9px 12px;
-    border: none;
-    border-radius: 6px;
-    background: #f0f0f0;
-    color: #222;
-    cursor: pointer;
-}
-
-.root-section-title {
-    overflow-wrap: anywhere;
-}*/
-
-/* Parent ID stays beside the label */
-/*.parent-id {
-    flex-shrink: 0;
-    font-size: 12px;
-    color: #aab6c8;
-    white-space: nowrap;
-}*/
-
-/* Action buttons stay horizontally aligned */
-/*.add-subsection,
-.save-section {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-    width: 34px;
-    height: 34px;
-    padding: 0;
-    border: none;
-    border-radius: 6px;
-    cursor: pointer;
-    font-size: 18px;
-}
-
-.add-subsection {
-    background: #e4f2e8;
-    color: #176b35;
-}
-
-.save-section {
-    background: #e7edf9;
-}*/
-
-/* Children appear underneath their parent's row */
-/*.tree-children {
-    display: block;
-    min-width: 0;
-    margin-left: 12px;
-}*/
-
-/* The temporary editor fills the available row width */
-/*.tree-item.row-editor {
-    display: block;
-}
-
-    .tree-item.row-editor input {
-        box-sizing: border-box;
-        width: 100%;
-        min-width: 0;
-    }*/
 
 /* ================================================================
    TABLET / SMALL LAPTOP
