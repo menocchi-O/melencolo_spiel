@@ -73,6 +73,12 @@ let gamesTreeUserId = null;
 let selectedGameId = null;
 let selectedTreeItem = null;
 
+// Stores the complete database records for the loaded tree.
+let savedGamesById = new Map();
+
+// Stores the currently selected database record.
+let selectedGameRecord = null;
+
 /* ================================================================
    PROCESS TEXT
    ================================================================ */
@@ -595,6 +601,13 @@ function createRootEditor(parentItem) {
     const item = document.createElement("div");
     item.className = "tree-item row-editor";
 
+    if (parentItem === null) {
+        item.dataset.parentID = 0;
+    }
+    else {
+        item.dataset.parentID = Number(parentItem.dataset.parentID) + 1;
+    };
+
     // Hierarchy level is purely visual.
     const level = parentItem
         ? Number(parentItem.dataset.level) + 1
@@ -634,6 +647,8 @@ function createRootEditor(parentItem) {
     input.focus();
 
     let finished = false;
+
+
 
     function finishEditing() {
         if (finished) return;
@@ -818,26 +833,58 @@ function createRootEditor(parentItem) {
 }
 function selectTreeItem(item) {
 
-    if (Number(item.dataset.level) === 0) {
-        alert("Please select a subsection to save or load a game session.");
+     // Root sections are organizational containers.
+     if (item.dataset.parentId === "") {
+         alert("Root sections cannot contain game sessions. \nPlease select a subsection.");
         return;
     }
 
+    // The item must have a database ID.
     if (!item.dataset.dbId) {
         alert("Please save this tree item first.");
         return;
     }
 
+    const gameId = Number(item.dataset.dbId);
+
+    // Retrieve the complete record from our Map.
+    const game = savedGamesById.get(gameId);
+
+    if (!game) {
+        console.error("Game record not found:", gameId);
+        alert("Unable to retrieve this game record. Please reload My Games.");
+        return;
+    }
+
+    // Update selection highlight.
     if (selectedTreeItem) {
         selectedTreeItem.classList.remove("is-selected");
     }
 
     selectedTreeItem = item;
-    selectedGameId = Number(item.dataset.dbId);
+    selectedGameId = gameId;
+    selectedGameRecord = game;
 
     item.classList.add("is-selected");
 
-    console.log("Selected game destination:", selectedGameId);
+    // Determine whether this item contains a saved session.
+    const hasSavedSession =
+        game.de !== null &&
+        game.en !== null &&
+        Array.isArray(game.aligned_pairs) &&
+        Array.isArray(game.game_pairs);
+
+    if (hasSavedSession) {
+
+        console.log("POPULATED GAME SELECTED:", game);
+
+        restoreSavedSession(game);
+
+    } else {
+
+        console.log("EMPTY GAME DESTINATION SELECTED:", gameId);
+
+    }
 }
 function addAccordionToggle(item, children) {
     const toggle = document.createElement("button");
@@ -994,6 +1041,11 @@ async function loadSavedGamesTree() {
 
         const games = data.games || [];
 
+        // Preserve complete database records for later session loading.
+        savedGamesById = new Map(
+            games.map(game => [Number(game.id), game])
+        );
+
         // Clear the existing tree before rebuilding it.
         treeEl.replaceChildren();
 
@@ -1060,6 +1112,102 @@ async function loadSavedGamesTree() {
         return false;
 
     }
+}
+function restoreSavedSession(game) {
+
+    console.log("Restoring saved session:", game.id);
+
+    const thead = table.querySelector("thead");
+    const tbody = table.querySelector("tbody");
+
+    // 1. Restore the original text and translation.
+    sessionGermanText = game.de;
+    sessionEnglishText = game.en;
+
+    // Keep compatibility with the existing application variables.
+    input_txt = game.de;
+    translation = game.en;
+
+    // 2. Restore all aligned pairs.
+    sessionAlignedPairs = game.aligned_pairs || [];
+
+    // 3. Restore the vocabulary selected for the game.
+    selectedGamePairs = game.game_pairs || [];
+
+    // Build a lookup of the selected German-English pairs.
+    const selectedPairKeys = new Set(
+        selectedGamePairs.map(pair =>
+            JSON.stringify([pair.de, pair.en])
+        )
+    );
+
+    // 4. Clear the old table.
+    tbody.replaceChildren();
+
+    // 5. Rebuild the table from the original alignments.
+    sessionAlignedPairs.forEach((pair, index) => {
+
+        const row = document.createElement("tr");
+
+        const checkboxCell = document.createElement("td");
+        const checkbox = document.createElement("input");
+
+        checkbox.type = "checkbox";
+        checkbox.dataset.index = index;
+        checkbox.setAttribute(
+            "aria-label",
+            `Keep ${pair.de}`
+        );
+
+        // Restore the original checkbox selection.
+        checkbox.checked = selectedPairKeys.has(
+            JSON.stringify([pair.de, pair.en])
+        );
+
+        checkboxCell.appendChild(checkbox);
+
+        const germanCell = document.createElement("td");
+        germanCell.textContent = pair.de ?? "";
+
+        const englishCell = document.createElement("td");
+        englishCell.textContent = pair.en ?? "";
+
+        row.append(
+            checkboxCell,
+            germanCell,
+            englishCell
+        );
+
+        tbody.appendChild(row);
+    });
+
+    // 6. Restore the German text area.
+    hideItems();
+
+    txt_area.value = game.de;
+
+    txt_area.classList.remove("hide");
+    txt_area.classList.add("show-grid");
+
+    // 7. Show the translation table and game controls.
+    table.classList.remove("hide");
+    table.classList.add("show-grid");
+
+    divBtnStart.classList.remove("hide");
+    divBtnStart.classList.add("show-grid");
+
+    btnClear.classList.remove("hide");
+    btnClear.classList.add("show-btn");
+
+    // A populated session must not be overwritten.
+    btnSave.classList.remove("show-btn");
+    btnSave.classList.add("hide");
+
+    console.log("Saved session restored successfully.");
+    console.log("German text:", sessionGermanText);
+    console.log("English translation:", sessionEnglishText);
+    console.log("Aligned pairs:", sessionAlignedPairs);
+    console.log("Selected pairs:", selectedGamePairs);
 }
 
 /* ================================================================
@@ -1181,6 +1329,9 @@ async function openMyGames() {
 
         treeEl.replaceChildren();
 
+        savedGamesById.clear();
+        selectedGameRecord = null;
+
         return authState;
     }
     else {
@@ -1224,6 +1375,9 @@ async function openMyGames() {
             selectedTreeItem = null;
 
             treeEl.replaceChildren();
+
+            savedGamesById.clear();
+            selectedGameRecord = null;
 
             return authState;
 
@@ -1315,6 +1469,9 @@ authNavLink.addEventListener("click", async (event) => {
         // Reset tree cache, if you implemented it.
         gamesTreeLoaded = false;
         gamesTreeUserId = null;
+
+        savedGamesById.clear();
+        selectedGameRecord = null;
 
         updateAuthNav();
 
