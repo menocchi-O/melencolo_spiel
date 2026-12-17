@@ -48,6 +48,10 @@ const dashboard = document.querySelector(".dashboard");
 
 const authNavLink = document.getElementById("authNavLink");
 
+const navLink = document.getElementById("navLink");
+
+const playNavLink = document.getElementById("playNavLink");
+
 // Store only the icon markup, without duplicating the ID
 const hourGlassHTML = hourGlass.innerHTML.trim();
 // Hide the original HTML element
@@ -213,165 +217,189 @@ processButton.onclick = async () => {
 
 startButton.onclick = async () => {
 
-    const selected = [];
-
-    // Reuse the icon in buttons
     startButton.innerHTML =
         `<span class="material-symbols-outlined">${hourGlassHTML}</span>`;
+
     startButton.disabled = true;
 
-    const tbody = table.querySelector("tbody");
-
-    /*
-        Only process rows that actually contain a checkbox.
-
-        This is safer than assuming that every <tr> has exactly
-        three cells.
-    */
-    const rows = tbody.querySelectorAll("tr");
-
-    rows.forEach((row) => {
-
-        const checkbox = row.querySelector(
-            'input[type="checkbox"][data-index]'
-        );
-
-        /*
-            Ignore incomplete/non-data rows.
-        */
-        if (!checkbox) {
-            return;
-        }
-
-        /*
-            Get the actual data cells directly.
-        */
-        const cells = row.querySelectorAll(":scope > td");
-
-        console.log("VALORE CELLE: "+cells)
-
-        /*
-            A valid word-pair row must contain:
-                0 = checkbox
-                1 = German
-                2 = English
-        */
-        if (cells.length < 3) {
-            console.warn(
-                "Ignoring incomplete table row:",
-                row
-            );
-            return;
-        }
-
-        if (checkbox.checked) {
-
-            selected.push({
-                de: cells[1].textContent.trim(),
-                en: cells[2].textContent.trim()
-            });
-        }
-    });
-
-
-    console.log("Selected pairs:", selected);
-    selectedGamePairs = [...selected];
-
-
-    /*
-        Optional but useful:
-        don't start the game if nothing was selected.
-    */
-    if (selected.length === 0) {
-
-        alert(
-            "Please select at least one word pair before starting the game."
-        );
-
+    try {
+        await launchGame();
+    } finally {
         startButton.innerHTML = "▶";
         startButton.disabled = false;
-
-        return;
-    }
-
-
-    try {
-
-        const res = await fetch("/save_pairs", {
-            method: "POST",
-
-            headers: {
-                "Content-Type": "application/json"
-            },
-
-            body: JSON.stringify({
-                pairs: selected
-            })
-        });
-
-
-        if (!res.ok) {
-            throw new Error(
-                `Server returned HTTP ${ res.status } `
-            );
-        }
-
-
-        const data = await res.json();
-
-
-        if (data.status !== "ok") {
-            throw new Error(
-                "Backend did not confirm saved pairs."
-            );
-        }
-
-
-        /*
-            Start Phaser game.
-        */
-        startGame();
-
-
-        /*
-            Restore the text controls.
-        */
-        hideItems();
-
-        txt_area.value = input_txt;
-
-        txt_area.classList.remove("hide");
-        txt_area.classList.add("show-grid");
-
-        divButtons.classList.remove("hide");
-        divButtons.classList.add("show-grid");
-
-
-        btnClear.classList.remove("hide");
-        btnClear.classList.add("show-btn");
-
         btnSave.classList.remove("hide");
         btnSave.classList.add("show-btn");
-
-
-    } catch (error) {
-
-        console.error(
-            "Unable to start game:",
-            error
-        );
-
-        alert(
-            "Unable to start the game.\n\n" +
-            "Please check that the backend server is running."
-        );
-
-    } finally {
-
-        startButton.innerHTML = "▶";
-        startButton.disabled = false;
     }
 };
+
+playNavLink.addEventListener("click", async (event) => {
+
+    event.preventDefault();
+
+    await launchGame();
+
+});
+//startButton.onclick = async () => {
+
+//    const selected = [];
+
+//    // Reuse the icon in buttons
+//    startButton.innerHTML =
+//        `<span class="material-symbols-outlined">${hourGlassHTML}</span>`;
+//    startButton.disabled = true;
+
+//    const tbody = table.querySelector("tbody");
+
+//    /*
+//        Only process rows that actually contain a checkbox.
+
+//        This is safer than assuming that every <tr> has exactly
+//        three cells.
+//    */
+//    const rows = tbody.querySelectorAll("tr");
+
+//    rows.forEach((row) => {
+
+//        const checkbox = row.querySelector(
+//            'input[type="checkbox"][data-index]'
+//        );
+
+//        /*
+//            Ignore incomplete/non-data rows.
+//        */
+//        if (!checkbox) {
+//            return;
+//        }
+
+//        /*
+//            Get the actual data cells directly.
+//        */
+//        const cells = row.querySelectorAll(":scope > td");
+
+//        console.log("VALORE CELLE: "+cells)
+
+//        /*
+//            A valid word-pair row must contain:
+//                0 = checkbox
+//                1 = German
+//                2 = English
+//        */
+//        if (cells.length < 3) {
+//            console.warn(
+//                "Ignoring incomplete table row:",
+//                row
+//            );
+//            return;
+//        }
+
+//        if (checkbox.checked) {
+
+//            selected.push({
+//                de: cells[1].textContent.trim(),
+//                en: cells[2].textContent.trim()
+//            });
+//        }
+//    });
+
+
+//    console.log("Selected pairs:", selected);
+//    selectedGamePairs = [...selected];
+
+
+//    /*
+//        Optional but useful:
+//        don't start the game if nothing was selected.
+//    */
+//    if (selected.length === 0) {
+
+//        alert(
+//            "Please select at least one word pair before starting the game."
+//        );
+
+//        startButton.innerHTML = "▶";
+//        startButton.disabled = false;
+
+//        return;
+//    }
+
+
+//    try {
+
+//        const res = await fetch("/save_pairs", {
+//            method: "POST",
+
+//            headers: {
+//                "Content-Type": "application/json"
+//            },
+
+//            body: JSON.stringify({
+//                pairs: selected
+//            })
+//        });
+
+
+//        if (!res.ok) {
+//            throw new Error(
+//                `Server returned HTTP ${ res.status } `
+//            );
+//        }
+
+
+//        const data = await res.json();
+
+
+//        if (data.status !== "ok") {
+//            throw new Error(
+//                "Backend did not confirm saved pairs."
+//            );
+//        }
+
+
+//        /*
+//            Start Phaser game.
+//        */
+//        startGame();
+
+
+//        /*
+//            Restore the text controls.
+//        */
+//        hideItems();
+
+//        txt_area.value = input_txt;
+
+//        txt_area.classList.remove("hide");
+//        txt_area.classList.add("show-grid");
+
+//        divButtons.classList.remove("hide");
+//        divButtons.classList.add("show-grid");
+
+
+//        btnClear.classList.remove("hide");
+//        btnClear.classList.add("show-btn");
+
+//        btnSave.classList.remove("hide");
+//        btnSave.classList.add("show-btn");
+
+
+//    } catch (error) {
+
+//        console.error(
+//            "Unable to start game:",
+//            error
+//        );
+
+//        alert(
+//            "Unable to start the game.\n\n" +
+//            "Please check that the backend server is running."
+//        );
+
+//    } finally {
+
+//        startButton.innerHTML = "▶";
+//        startButton.disabled = false;
+//    }
+//};
 
 /* ================================================================
    SAVE GAME
@@ -451,6 +479,21 @@ btnSave.onclick = async () => {
 
         console.log("Saved game session:", data.game);
 
+        // Update the local database cache.
+        savedGamesById.set(
+            Number(data.game.id),
+            data.game
+        );
+
+        // Update the currently selected record.
+        selectedGameRecord = data.game;
+
+        // The destination is no longer empty.
+        btnSave.classList.remove("show-btn");
+        btnSave.classList.add("hide");
+
+        console.log("Local game cache updated:", data.game);
+
     } catch (error) {
 
         console.error("Save session error:", error);
@@ -474,6 +517,7 @@ btnSave.onclick = async () => {
 btnClear.onclick = () => {
 
     txt_area.value = "";
+    txt_area.placeholder = "Paste text here..."
 
     input_txt = "";
     translation = "";
@@ -508,7 +552,6 @@ textButton.onclick = () => {
     hideItems();
 
     txt_area.value = input_txt;
-
     txt_area.classList.remove("hide");
     txt_area.classList.add("show-grid");
 
@@ -531,7 +574,6 @@ translateBtn.onclick = () => {
     hideItems();
 
     txt_area.value = translation;
-
     txt_area.classList.remove("hide");
     txt_area.classList.add("show-grid");
 
@@ -574,14 +616,19 @@ document.addEventListener("DOMContentLoaded", () => {
 
     hideItems();
 
+    txt_area.value = "";
+    txt_area.placeholder = "Paste text here..."
     txt_area.classList.remove("hide");
     txt_area.classList.add("show-grid");
+    txt_area.focus();
 
     divBtnProcess.classList.remove("hide");
     divBtnProcess.classList.add("show-grid");
 
     btnClear.classList.remove("hide");
     btnClear.classList.add("show-btn");
+
+    resetGame();
 
 });
 
@@ -801,6 +848,12 @@ function createRootEditor(parentItem) {
                     : "";
                 item.dataset.sortOrder = sortOrder;
 
+                // Add the newly created record to the local cache.
+                savedGamesById.set(
+                    Number(data.id),
+                    data
+                );
+
                 saveButton.textContent = "✓";
                 saveButton.title = "Saved";
                 saveButton.disabled = true;
@@ -975,6 +1028,7 @@ function renderSavedTreeItem(game, parentItem = null) {
 
     // Select this item as a session destination.
     rowButton.addEventListener("click", () => {
+        console.log("SELECTED ITEM NUMBER: "+item.id)
         selectTreeItem(item);
     });
 
@@ -1190,11 +1244,11 @@ function restoreSavedSession(game) {
     txt_area.classList.add("show-grid");
 
     // 7. Show the translation table and game controls.
-    table.classList.remove("hide");
-    table.classList.add("show-grid");
+    //table.classList.remove("hide");
+    //table.classList.add("show-grid");
 
-    divBtnStart.classList.remove("hide");
-    divBtnStart.classList.add("show-grid");
+    divButtons.classList.remove("hide");
+    divButtons.classList.add("show-grid");
 
     btnClear.classList.remove("hide");
     btnClear.classList.add("show-btn");
@@ -1305,7 +1359,15 @@ async function openMyGames() {
 
     //Loads from Supabase only if not already cached
 
+    // Reuse the icon in buttons
+    myGamesLink.innerHTML =
+        `<span class="material-symbols-outlined">${hourGlassHTML}</span>`;
+    
     const loaded = await loadSavedGamesTree();
+
+    // Reuse the icon in buttons
+    myGamesLink.innerHTML = "My Games";
+
 
     if (!loaded) {
         return;
@@ -1384,6 +1446,108 @@ async function openMyGames() {
         }
     }
     
+}
+
+// ===============================================================
+// PLAY SESSION
+// ===============================================================
+
+async function launchGame() {
+
+    // Check that a session has been prepared.
+    if (!sessionGermanText || !sessionEnglishText) {
+        alert("Please enter a text or load a saved game session first.");
+        return;
+    }
+
+    // Get the selected vocabulary.
+    const selected = [];
+
+    const tbody = table.querySelector("tbody");
+    const rows = tbody.querySelectorAll("tr");
+
+    rows.forEach(row => {
+
+        const checkbox = row.querySelector(
+            'input[type="checkbox"][data-index]'
+        );
+
+        if (!checkbox || !checkbox.checked) {
+            return;
+        }
+
+        const cells = row.querySelectorAll(":scope > td");
+
+        if (cells.length < 3) {
+            return;
+        }
+
+        selected.push({
+            de: cells[1].textContent.trim(),
+            en: cells[2].textContent.trim()
+        });
+    });
+
+    if (selected.length === 0) {
+        alert("Please select at least one word pair before starting the game.");
+        return;
+    }
+
+    // Preserve the selected vocabulary.
+    selectedGamePairs = [...selected];
+
+    try {
+
+        // Send selected pairs to the existing backend endpoint.
+        const res = await fetch("/save_pairs", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                pairs: selected
+            })
+        });
+
+        if (!res.ok) {
+            throw new Error(`Server returned HTTP ${res.status}`);
+        }
+
+        const data = await res.json();
+
+        if (data.status !== "ok") {
+            throw new Error("Backend did not confirm saved pairs.");
+        }
+
+        // Start the existing Phaser game.
+        startGame();
+
+        // Restore the text controls.
+        hideItems();
+
+        txt_area.value = sessionGermanText;
+
+        txt_area.classList.remove("hide");
+        txt_area.classList.add("show-grid");
+
+        divButtons.classList.remove("hide");
+        divButtons.classList.add("show-grid");
+
+        btnClear.classList.remove("hide");
+        btnClear.classList.add("show-btn");
+
+        btnSave.classList.remove("show-btn");
+        btnSave.classList.add("hide");
+
+    } catch (error) {
+
+        console.error("Unable to start game:", error);
+
+        alert(
+            "Unable to start the game.\n\n" +
+            "Please check that the backend server is running."
+        );
+    }
 }
 
 // ===============================================================
@@ -1474,6 +1638,22 @@ authNavLink.addEventListener("click", async (event) => {
         selectedGameRecord = null;
 
         updateAuthNav();
+
+        hideItems();
+
+        txt_area.value = "";
+        txt_area.placeholder = "Paste text here..."
+        txt_area.classList.remove("hide");
+        txt_area.classList.add("show-grid");
+        txt_area.focus();
+
+        btnClear.classList.remove("hide");
+        btnClear.classList.add("show-btn");
+
+        divBtnStart.classList.remove("hide");
+        divBtnStart.classList.add("show-grid");
+
+        resetGame();
 
         console.log("User logged out.");
         return;
@@ -1585,5 +1765,5 @@ authBackRegisterButton.addEventListener("click", () => {
 
 // Check authentication when the app starts
 document.addEventListener("click", async () => {
-
+    
 });

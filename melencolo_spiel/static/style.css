@@ -102,6 +102,12 @@ body {
         color: #17191c;
     }
 
+    .nav-link.disables {
+        pointer-events: none;
+        opacity: 0.5;
+        cursor: not-allowed;
+    }
+
         .nav-link.active::after {
             content: "";
             position: absolute;
