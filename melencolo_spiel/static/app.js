@@ -736,12 +736,20 @@ function createRootEditor(parentItem) {
         saveButton.title = "Save section";
         saveButton.setAttribute("aria-label", "Save section");
 
+        const deleteButton = document.createElement("button");
+        deleteButton.type = "button";
+        deleteButton.className = "delete-section";
+        deleteButton.textContent = "🗑";
+        deleteButton.title = "Delete section";
+        deleteButton.setAttribute("aria-label", "Delete section");
+
         rowButton.appendChild(title);
         row.replaceChildren(
             rowButton,
             toggle,
             addSubsection,
-            saveButton
+            saveButton,
+            deleteButton
         );
 
         rowButton.addEventListener("click", () => {
@@ -867,6 +875,16 @@ function createRootEditor(parentItem) {
 
                 saveButton.disabled = false;
                 saveButton.textContent = "💾";
+            }
+        });
+
+        deleteButton.addEventListener("click", (event) => {
+            event.stopPropagation();
+
+            if (item.dataset.dbId) {
+                deleteTreeItem(item);
+            } else {
+                item.remove();
             }
         });
     }
@@ -1017,11 +1035,24 @@ function renderSavedTreeItem(game, parentItem = null) {
     saveButton.setAttribute("aria-label", "Already saved");
     saveButton.disabled = true;
 
+    const deleteButton = document.createElement("button");
+    deleteButton.type = "button";
+    deleteButton.className = "delete-section";
+    deleteButton.textContent = "🗑";
+    deleteButton.title = "Delete section";
+    deleteButton.setAttribute("aria-label", "Delete section");
+
+    deleteButton.addEventListener("click", (event) => {
+        event.stopPropagation();
+        deleteTreeItem(item);
+    });
+
     row.replaceChildren(
         rowButton,
         toggle,
         addSubsection,
-        saveButton
+        saveButton,
+        deleteButton
     );
 
     item.replaceChildren(row, children);
@@ -1262,6 +1293,99 @@ function restoreSavedSession(game) {
     console.log("English translation:", sessionEnglishText);
     console.log("Aligned pairs:", sessionAlignedPairs);
     console.log("Selected pairs:", selectedGamePairs);
+}
+
+async function deleteTreeItem(item) {
+    const gameId = Number(item.dataset.dbId);
+
+    if (!gameId) {
+        alert("This tree item has no valid database ID.");
+        return;
+    }
+
+    // Count descendants before deleting anything.
+    const descendants = item.querySelectorAll(
+        ".tree-children .tree-item"
+    ).length;
+
+    const message = descendants > 0
+        ? `Delete this section and all its ${descendants} descendant items, including saved games?\n\nThis action cannot be undone.`
+        : "Delete this item and its saved game, if any?\n\nThis action cannot be undone.";
+
+    if (!confirm(message)) return;
+
+    const accessToken = sessionStorage.getItem("access_token");
+
+    if (!accessToken) {
+        alert("Your session has expired. Please log in again.");
+        return;
+    }
+
+    const deleteButton = item.querySelector(":scope > .tree-row .delete-section");
+
+    if (deleteButton) {
+        deleteButton.disabled = true;
+        deleteButton.textContent = "…";
+    }
+
+    try {
+        const response = await fetch(
+            `${API_BASE_URL}/api/games/${gameId}`,
+            {
+                method: "DELETE",
+                headers: {
+                    "Authorization": `Bearer ${accessToken}`
+                }
+            }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.detail || "Unable to delete this item.");
+        }
+
+        // Collect the IDs of the item and all its descendants
+        // before removing the DOM element.
+        const deletedIds = [
+            gameId,
+            ...Array.from(
+                item.querySelectorAll(".tree-item[data-game-id]")
+            ).map(child => Number(child.dataset.gameId))
+        ];
+
+        // Update the database-record cache.
+        deletedIds.forEach(id => savedGamesById.delete(id));
+
+        // If the selected item is inside the deleted subtree,
+        // clear the selection.
+        if (selectedTreeItem && item.contains(selectedTreeItem)) {
+            selectedTreeItem = null;
+            selectedGameId = null;
+            selectedGameRecord = null;
+
+            btnSave.classList.remove("show-btn");
+            btnSave.classList.add("hide");
+        }
+
+        // Remove the complete subtree from the visible tree.
+        item.remove();
+
+        console.log("Deleted tree items:", deletedIds);
+        console.log("Updated savedGamesById:", savedGamesById);
+
+        alert("Tree item deleted successfully.");
+
+    } catch (error) {
+        console.error("Tree deletion failed:", error);
+        alert(error.message || "Unable to delete this item.");
+
+        // Restore the button if the item is still present.
+        if (deleteButton && deleteButton.isConnected) {
+            deleteButton.disabled = false;
+            deleteButton.textContent = "🗑";
+        }
+    }
 }
 
 /* ================================================================

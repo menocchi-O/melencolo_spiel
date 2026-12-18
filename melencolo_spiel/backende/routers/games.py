@@ -197,3 +197,33 @@ def get_games_tree(
             status_code=500,
             detail="Unable to load your games."
         )
+
+@router.delete("/{game_id}")
+def delete_game(
+    game_id: int,
+    user=Depends(get_current_user),
+    credentials: HTTPAuthorizationCredentials = Depends(security)
+):
+    db = create_client(SUPABASE_URL, SUPABASE_KEY)
+    db.postgrest.auth(credentials.credentials)
+
+    response = (
+        db.table("games")
+        .delete()
+        .eq("id", game_id)
+        .eq("user_id", user.id)
+        .select("id")
+        .execute()
+    )
+
+    if not response.data:
+        raise HTTPException(
+            status_code=404,
+            detail="Game not found."
+        )
+
+    return {
+        "status": "ok",
+        "deleted_id": game_id
+    }
+

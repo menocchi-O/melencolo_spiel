@@ -678,6 +678,30 @@ body {
     outline-offset: 2px;
 }
 
+.delete-section {
+    flex-shrink: 0;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: none;
+    border-radius: 5px;
+    background: transparent;
+    color: #ffb4b4;
+    cursor: pointer;
+    font-size: 15px;
+}
+
+    .delete-section:hover {
+        background: rgba(255, 80, 80, 0.18);
+        color: #ff7070;
+    }
+
+    .delete-section:disabled {
+        opacity: 0.5;
+        cursor: wait;
+    }
+
+
 
 /* ================================================================
    TABLET / SMALL LAPTOP
