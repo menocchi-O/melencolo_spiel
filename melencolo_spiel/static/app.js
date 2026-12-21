@@ -17,6 +17,7 @@ const translateBtn = document.getElementById("translateBtn");
 const tableBtn = document.getElementById("tableBtn");
 
 const txt_area = document.getElementById("pseudoCanvas");
+const translationEditor = document.getElementById("translationEditor");
 const table = document.getElementById("table");
 
 const hourGlass = document.getElementById("hourglass");
@@ -150,11 +151,11 @@ processButton.onclick = async () => {
             throw new Error(`Server returned HTTP ${ res.status } `);
         }
 
-
         const data = await res.json();
 
         translation = data.translation;
         sessionEnglishText = data.translation;
+        translationEditor.value = data.translation;
         sessionAlignedPairs = data.pairs;
 
         console.log(data);
@@ -176,6 +177,14 @@ processButton.onclick = async () => {
 
                 <td>${pair.en}</td>
 `;
+            const checkbox = row.querySelector(
+                'input[type="checkbox"][data-index]'
+            );
+
+            checkbox.addEventListener(
+                "change",
+                synchronizeAlignmentData
+            );
 
             tbody.appendChild(row);
         });
@@ -239,167 +248,6 @@ playNavLink.addEventListener("click", async (event) => {
     await launchGame();
 
 });
-//startButton.onclick = async () => {
-
-//    const selected = [];
-
-//    // Reuse the icon in buttons
-//    startButton.innerHTML =
-//        `<span class="material-symbols-outlined">${hourGlassHTML}</span>`;
-//    startButton.disabled = true;
-
-//    const tbody = table.querySelector("tbody");
-
-//    /*
-//        Only process rows that actually contain a checkbox.
-
-//        This is safer than assuming that every <tr> has exactly
-//        three cells.
-//    */
-//    const rows = tbody.querySelectorAll("tr");
-
-//    rows.forEach((row) => {
-
-//        const checkbox = row.querySelector(
-//            'input[type="checkbox"][data-index]'
-//        );
-
-//        /*
-//            Ignore incomplete/non-data rows.
-//        */
-//        if (!checkbox) {
-//            return;
-//        }
-
-//        /*
-//            Get the actual data cells directly.
-//        */
-//        const cells = row.querySelectorAll(":scope > td");
-
-//        console.log("VALORE CELLE: "+cells)
-
-//        /*
-//            A valid word-pair row must contain:
-//                0 = checkbox
-//                1 = German
-//                2 = English
-//        */
-//        if (cells.length < 3) {
-//            console.warn(
-//                "Ignoring incomplete table row:",
-//                row
-//            );
-//            return;
-//        }
-
-//        if (checkbox.checked) {
-
-//            selected.push({
-//                de: cells[1].textContent.trim(),
-//                en: cells[2].textContent.trim()
-//            });
-//        }
-//    });
-
-
-//    console.log("Selected pairs:", selected);
-//    selectedGamePairs = [...selected];
-
-
-//    /*
-//        Optional but useful:
-//        don't start the game if nothing was selected.
-//    */
-//    if (selected.length === 0) {
-
-//        alert(
-//            "Please select at least one word pair before starting the game."
-//        );
-
-//        startButton.innerHTML = "▶";
-//        startButton.disabled = false;
-
-//        return;
-//    }
-
-
-//    try {
-
-//        const res = await fetch("/save_pairs", {
-//            method: "POST",
-
-//            headers: {
-//                "Content-Type": "application/json"
-//            },
-
-//            body: JSON.stringify({
-//                pairs: selected
-//            })
-//        });
-
-
-//        if (!res.ok) {
-//            throw new Error(
-//                `Server returned HTTP ${ res.status } `
-//            );
-//        }
-
-
-//        const data = await res.json();
-
-
-//        if (data.status !== "ok") {
-//            throw new Error(
-//                "Backend did not confirm saved pairs."
-//            );
-//        }
-
-
-//        /*
-//            Start Phaser game.
-//        */
-//        startGame();
-
-
-//        /*
-//            Restore the text controls.
-//        */
-//        hideItems();
-
-//        txt_area.value = input_txt;
-
-//        txt_area.classList.remove("hide");
-//        txt_area.classList.add("show-grid");
-
-//        divButtons.classList.remove("hide");
-//        divButtons.classList.add("show-grid");
-
-
-//        btnClear.classList.remove("hide");
-//        btnClear.classList.add("show-btn");
-
-//        btnSave.classList.remove("hide");
-//        btnSave.classList.add("show-btn");
-
-
-//    } catch (error) {
-
-//        console.error(
-//            "Unable to start game:",
-//            error
-//        );
-
-//        alert(
-//            "Unable to start the game.\n\n" +
-//            "Please check that the backend server is running."
-//        );
-
-//    } finally {
-
-//        startButton.innerHTML = "▶";
-//        startButton.disabled = false;
-//    }
-//};
 
 /* ================================================================
    SAVE GAME
@@ -573,9 +421,10 @@ translateBtn.onclick = () => {
 
     hideItems();
 
-    txt_area.value = translation;
-    txt_area.classList.remove("hide");
-    txt_area.classList.add("show-grid");
+    translationEditor.value = sessionEnglishText;
+
+    translationEditor.classList.remove("hide");
+    translationEditor.classList.add("show-grid");
 
     divButtons.classList.remove("hide");
     divButtons.classList.add("show-grid");
@@ -607,6 +456,134 @@ tableBtn.onclick = () => {
     btnSave.classList.remove("hide");
     btnSave.classList.add("show-btn");
 };
+
+/* ================================================================
+   EDIT ENGLISH ALIGNMENT CELL
+   ================================================================ */
+function makeEnglishCellEditable(cell, index) {
+
+    cell.title = "Click to edit";
+    cell.style.cursor = "text";
+
+    cell.addEventListener("click", () => {
+
+        // Avoid opening multiple editors in the same cell.
+        if (cell.querySelector("input")) return;
+
+        const originalValue = sessionAlignedPairs[index].en ?? "";
+
+        const editor = document.createElement("input");
+        editor.type = "text";
+        editor.value = originalValue;
+        editor.className = "alignment-editor";
+
+        cell.replaceChildren(editor);
+
+        editor.focus();
+        editor.select();
+
+        let finished = false;
+
+        function finishEditing(saveChanges) {
+
+            if (finished) return;
+            finished = true;
+
+            const newValue = editor.value.trim();
+
+            if (saveChanges) {
+
+                sessionAlignedPairs[index].en = newValue;
+
+                cell.textContent = newValue;
+
+                // Rebuild selected vocabulary from the current table.
+                const rows = table.querySelectorAll("tbody tr");
+
+                selectedGamePairs = [];
+
+                rows.forEach(row => {
+
+                    const checkbox = row.querySelector(
+                        'input[type="checkbox"][data-index]'
+                    );
+
+                    const cells = row.querySelectorAll(":scope > td");
+
+                    if (
+                        checkbox &&
+                        checkbox.checked &&
+                        cells.length >= 3
+                    ) {
+                        selectedGamePairs.push({
+                            de: cells[1].textContent.trim(),
+                            en: cells[2].textContent.trim()
+                        });
+                    }
+                });
+
+            } else {
+                cell.textContent = originalValue;
+            }
+        }
+
+        editor.addEventListener("keydown", event => {
+
+            if (event.key === "Enter") {
+                event.preventDefault();
+                finishEditing(true);
+            }
+
+            if (event.key === "Escape") {
+                event.preventDefault();
+                finishEditing(false);
+            }
+        });
+
+        editor.addEventListener("blur", () => {
+            finishEditing(true);
+        });
+
+    });
+}
+
+/* ================================================================
+   SYNCHRONIZE ALIGNMENTS AND SELECTED VOCABULARY
+   ================================================================ */
+function synchronizeAlignmentData() {
+
+    const rows = table.querySelectorAll("tbody tr");
+
+    const updatedPairs = [];
+    const updatedSelectedPairs = [];
+
+    rows.forEach((row, index) => {
+
+        const checkbox = row.querySelector(
+            'input[type="checkbox"][data-index]'
+        );
+
+        const cells = row.querySelectorAll(":scope > td");
+
+        if (!checkbox || cells.length < 3) return;
+
+        const pair = {
+            de: cells[1].textContent.trim(),
+            en: cells[2].textContent.trim()
+        };
+
+        // Every table row belongs to the alignment collection.
+        updatedPairs.push(pair);
+
+        // Only checked rows belong to the selected vocabulary.
+        if (checkbox.checked) {
+            updatedSelectedPairs.push({ ...pair });
+        }
+    });
+
+    sessionAlignedPairs = updatedPairs;
+    selectedGamePairs = updatedSelectedPairs;
+}
 
 /* ================================================================
    INITIAL STATE
@@ -724,24 +701,39 @@ function createRootEditor(parentItem) {
         const addSubsection = document.createElement("button");
         addSubsection.type = "button";
         addSubsection.className = "add-subsection";
-        addSubsection.textContent = "+";
+        //addSubsection.textContent = "+";
         addSubsection.title = "Add subsection";
         addSubsection.setAttribute("aria-label", "Add subsection");
+
+        const addIcon = document.createElement("span");
+        addIcon.className = "material-symbols-outlined";
+        addIcon.textContent = "add";
+        addSubsection.appendChild(addIcon);
 
         // Small save button
         const saveButton = document.createElement("button");
         saveButton.type = "button";
         saveButton.className = "save-section";
-        saveButton.textContent = "💾";
+        //saveButton.textContent = "💾";
         saveButton.title = "Save section";
         saveButton.setAttribute("aria-label", "Save section");
+
+        const saveIcon = document.createElement("span");
+        saveIcon.className = "material-symbols-outlined";
+        saveIcon.textContent = "save";
+        saveButton.appendChild(saveIcon);
 
         const deleteButton = document.createElement("button");
         deleteButton.type = "button";
         deleteButton.className = "delete-section";
-        deleteButton.textContent = "🗑";
+        //deleteButton.textContent = "🗑";
         deleteButton.title = "Delete section";
         deleteButton.setAttribute("aria-label", "Delete section");
+
+        const deleteIcon = document.createElement("span");
+        deleteIcon.className = "material-symbols-outlined";
+        deleteIcon.textContent = "delete";
+        deleteButton.appendChild(deleteIcon);
 
         rowButton.appendChild(title);
         row.replaceChildren(
@@ -753,33 +745,7 @@ function createRootEditor(parentItem) {
         );
 
         rowButton.addEventListener("click", () => {
-
             selectTreeItem(item);
-
-            //// Root sections are organizational containers, not game destinations.
-            //if (Number(item.dataset.level) === 0) {
-            //    alert("Please select a subsection to save a game session.");
-            //    return;
-            //}
-
-            //// The tree item must already have been saved to the database.
-            //if (!item.dataset.dbId) {
-            //    alert("Please save this tree item first using its small save button.");
-            //    return;
-            //}
-
-            //// Remove the previous selection highlight.
-            //if (selectedTreeItem) {
-            //    selectedTreeItem.classList.remove("is-selected");
-            //}
-
-            //selectedTreeItem = item;
-            //selectedGameId = Number(item.dataset.dbId);
-
-            //item.classList.add("is-selected");
-
-            //console.log("Selected game destination:", selectedGameId);
-            //console.log(selectedTreeItem);
         });
 
         item.classList.remove("row-editor");
@@ -820,7 +786,9 @@ function createRootEditor(parentItem) {
             const sortOrder = siblings.indexOf(item);
 
             saveButton.disabled = true;
-            saveButton.textContent = "⏳";
+            saveIcon.textContent = "hourglass_pause";
+            saveButton.appendChild(saveIcon);
+
 
             try {
                 const response = await fetch(
@@ -862,7 +830,8 @@ function createRootEditor(parentItem) {
                     data
                 );
 
-                saveButton.textContent = "✓";
+                saveIcon.textContent = "bookmark_added";
+                saveButton.appendChild(saveIcon);
                 saveButton.title = "Saved";
                 saveButton.disabled = true;
 
@@ -874,7 +843,9 @@ function createRootEditor(parentItem) {
                 alert(error.message || "Unable to save tree item.");
 
                 saveButton.disabled = false;
-                saveButton.textContent = "💾";
+                saveIcon.textContent = "save";
+                saveButton.appendChild(saveIcon);
+
             }
         });
 
@@ -882,7 +853,7 @@ function createRootEditor(parentItem) {
             event.stopPropagation();
 
             if (item.dataset.dbId) {
-                deleteTreeItem(item);
+                deleteTreeItem(item, deleteIcon);
             } else {
                 item.remove();
             }
@@ -961,10 +932,15 @@ function addAccordionToggle(item, children) {
     const toggle = document.createElement("button");
     toggle.type = "button";
     toggle.className = "tree-toggle";
-    toggle.textContent = "▼";
+    //toggle.textContent = "▼";
     toggle.title = "Collapse section";
     toggle.setAttribute("aria-label", "Collapse section");
     toggle.setAttribute("aria-expanded", "true");
+
+    const toggleIcon = document.createElement("span");
+    toggleIcon.className = "material-symbols-outlined";
+    toggleIcon.textContent = "keyboard_arrow_up";
+    toggle.appendChild(toggleIcon);
 
     toggle.addEventListener("click", (event) => {
         event.stopPropagation();
@@ -972,7 +948,9 @@ function addAccordionToggle(item, children) {
         const isCollapsed = children.hidden;
 
         children.hidden = !isCollapsed;
-        toggle.textContent = isCollapsed ? "▼" : "▶";
+        //toggle.textContent = isCollapsed ? "▼" : "▶";
+        toggleIcon.textContent = isCollapsed ? "keyboard_arrow_up" : "keyboard_arrow_right";
+        toggle.appendChild(toggleIcon);
         toggle.title = isCollapsed ? "Collapse section" : "Expand section";
         toggle.setAttribute("aria-expanded", String(isCollapsed));
     });
@@ -1022,30 +1000,40 @@ function renderSavedTreeItem(game, parentItem = null) {
     const addSubsection = document.createElement("button");
     addSubsection.type = "button";
     addSubsection.className = "add-subsection";
-    addSubsection.textContent = "+";
+    //addSubsection.textContent = "+";
     addSubsection.title = "Add subsection";
     addSubsection.setAttribute("aria-label", "Add subsection");
+
+    const addIcon = document.createElement("span");
+    addIcon.className = "material-symbols-outlined";
+    addIcon.textContent = "add";
+    addSubsection.appendChild(addIcon);
 
     // Already-saved database item
     const saveButton = document.createElement("button");
     saveButton.type = "button";
     saveButton.className = "save-section";
-    saveButton.textContent = "✓";
+    //saveButton.textContent = "✓";
     saveButton.title = "Already saved";
     saveButton.setAttribute("aria-label", "Already saved");
     saveButton.disabled = true;
 
+    const saveIcon = document.createElement("span");
+    saveIcon.className = "material-symbols-outlined";
+    saveIcon.textContent = "bookmark_added";
+    saveButton.appendChild(saveIcon);
+
     const deleteButton = document.createElement("button");
     deleteButton.type = "button";
     deleteButton.className = "delete-section";
-    deleteButton.textContent = "🗑";
+    //deleteButton.textContent = "🗑";
     deleteButton.title = "Delete section";
     deleteButton.setAttribute("aria-label", "Delete section");
 
-    deleteButton.addEventListener("click", (event) => {
-        event.stopPropagation();
-        deleteTreeItem(item);
-    });
+    const deleteIcon = document.createElement("span");
+    deleteIcon.className = "material-symbols-outlined";
+    deleteIcon.textContent = "delete";
+    deleteButton.appendChild(deleteIcon);
 
     row.replaceChildren(
         rowButton,
@@ -1066,6 +1054,11 @@ function renderSavedTreeItem(game, parentItem = null) {
     // Create a new child under this item.
     addSubsection.addEventListener("click", () => {
         createRootEditor(item);
+    });
+
+    deleteButton.addEventListener("click", (event) => {
+        event.stopPropagation();
+        deleteTreeItem(item, deleteIcon);
     });
 
     // Insert into the correct hierarchy.
@@ -1212,6 +1205,7 @@ function restoreSavedSession(game) {
     // Keep compatibility with the existing application variables.
     input_txt = game.de;
     translation = game.en;
+    translationEditor.value = game.en ?? "";
 
     // 2. Restore all aligned pairs.
     sessionAlignedPairs = game.aligned_pairs || [];
@@ -1251,11 +1245,16 @@ function restoreSavedSession(game) {
 
         checkboxCell.appendChild(checkbox);
 
+        checkbox.addEventListener("change",
+            synchronizeAlignmentData);
+
         const germanCell = document.createElement("td");
         germanCell.textContent = pair.de ?? "";
 
         const englishCell = document.createElement("td");
         englishCell.textContent = pair.en ?? "";
+
+        makeEnglishCellEditable(englishCell, index);
 
         row.append(
             checkboxCell,
@@ -1295,7 +1294,7 @@ function restoreSavedSession(game) {
     console.log("Selected pairs:", selectedGamePairs);
 }
 
-async function deleteTreeItem(item) {
+async function deleteTreeItem(item, deleteIcon) {
     const gameId = Number(item.dataset.dbId);
 
     if (!gameId) {
@@ -1325,7 +1324,8 @@ async function deleteTreeItem(item) {
 
     if (deleteButton) {
         deleteButton.disabled = true;
-        deleteButton.textContent = "…";
+        deleteIcon.textContent = "hourglass_pause";
+        deleteButton.appendChild(deleteIcon);
     }
 
     try {
@@ -1383,7 +1383,8 @@ async function deleteTreeItem(item) {
         // Restore the button if the item is still present.
         if (deleteButton && deleteButton.isConnected) {
             deleteButton.disabled = false;
-            deleteButton.textContent = "🗑";
+            deleteIcon.textContent = "delete";
+            deleteButton.appendChild(deleteIcon);
         }
     }
 }
@@ -1396,24 +1397,20 @@ function hideItems() {
     txt_area.classList.remove("show-grid");
     txt_area.classList.add("hide");
 
+    translationEditor.classList.remove("show-grid");
+    translationEditor.classList.add("hide");
 
     table.classList.remove("show-grid");
     table.classList.add("hide");
 
-
     divBtnProcess.classList.remove("show-grid");
     divBtnProcess.classList.add("hide");
-
 
     divBtnStart.classList.remove("show-grid");
     divBtnStart.classList.add("hide");
 
-
     divButtons.classList.remove("show-grid");
     divButtons.classList.add("hide");
-
-    //startButton.classList.remove("show-btn");
-    //startButton.classList.add("hide");
 
     btnClear.classList.remove("show-btn");
     btnClear.classList.add("hide");
@@ -1852,42 +1849,36 @@ registerForm.addEventListener("submit", async (event) => {
     }
 });
 
-
 // ===============================================================
 // EVENT LISTENERS
 // ===============================================================
-
 // My Games -> Login
 myGamesLink.addEventListener("click", async (event) => {
     event.preventDefault();
     openMyGames();
 });
-
-
 // Login -> Register
 showRegisterButton.addEventListener("click", () => {
     openRegister();
 });
-
-
 // Register -> Login
 showLoginButton.addEventListener("click", () => {
     openLogin();
 });
-
-
 // Back to application from Login
 authBackButton.addEventListener("click", () => {
     closeAuth();
 });
-
-
 // Back to application from Register
 authBackRegisterButton.addEventListener("click", () => {
     closeAuth();
 });
-
 // Check authentication when the app starts
 document.addEventListener("click", async () => {
     
+});
+// Align the content of the textarea and the variable
+translationEditor.addEventListener("input", () => {
+    translation = translationEditor.value;
+    sessionEnglishText = translationEditor.value;
 });
