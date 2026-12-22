@@ -25,6 +25,12 @@ class SaveSessionRequest(BaseModel):
     aligned_pairs: list[dict[str, Any]]
     game_pairs: list[dict[str, Any]]
 
+class UpdateSessionRequest(BaseModel):
+    en: str
+    aligned_pairs: list[dict[str, Any]]
+    game_pairs: list[dict[str, Any]]
+
+
 
 @router.post("/tree-item")
 def create_tree_item(
@@ -225,5 +231,70 @@ def delete_game(
     return {
         "status": "ok",
         "deleted_id": game_id
+    }
+
+@router.patch("/{game_id}/session")
+def update_game_session(
+    game_id: int,
+    data: UpdateSessionRequest,
+    user=Depends(get_current_user),
+    credentials: HTTPAuthorizationCredentials = Depends(security)
+):
+    db = create_client(SUPABASE_URL, SUPABASE_KEY)
+    db.postgrest.auth(credentials.credentials)
+
+    # 1. Verify that the game exists and belongs to this user.
+    existing = (
+        db.table("games")
+        .select("id, de, en, aligned_pairs, game_pairs")
+        .eq("id", game_id)
+        .eq("user_id", user.id)
+        .execute()
+    )
+
+    if not existing.data:
+        raise HTTPException(
+            status_code=404,
+            detail="Game not found."
+        )
+
+    game = existing.data[0]
+
+    # 2. This endpoint is only for already populated sessions.
+    if (
+        game["de"] is None
+        or game["en"] is None
+        or game["aligned_pairs"] is None
+        or game["game_pairs"] is None
+    ):
+        raise HTTPException(
+            status_code=409,
+            detail="This game does not contain a saved session."
+        )
+
+    # 3. Update only the three editable fields.
+    payload = {
+        "en": data.en,
+        "aligned_pairs": data.aligned_pairs,
+        "game_pairs": data.game_pairs
+    }
+
+    response = (
+        db.table("games")
+        .update(payload)
+        .eq("id", game_id)
+        .eq("user_id", user.id)
+        .execute()
+    )
+
+    if not response.data:
+        raise HTTPException(
+            status_code=500,
+            detail="Unable to update the game session."
+        )
+
+    return {
+        "status": "ok",
+        "game": response.data[0]
     }
 

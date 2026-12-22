@@ -180,12 +180,16 @@ processButton.onclick = async () => {
             const checkbox = row.querySelector(
                 'input[type="checkbox"][data-index]'
             );
-
             checkbox.addEventListener(
                 "change",
                 synchronizeAlignmentData
             );
 
+            const germanCell = row.querySelectorAll("td")[1];
+            const englishCell = row.querySelectorAll("td")[2];
+            makeAlignmentCellEditable(germanCell, index, "de");
+            makeAlignmentCellEditable(englishCell, index, "en");
+            
             tbody.appendChild(row);
         });
 
@@ -250,37 +254,45 @@ playNavLink.addEventListener("click", async (event) => {
 });
 
 /* ================================================================
-   SAVE GAME
+   SAVE OR UPDATE GAME SESSION
    ================================================================ */
 
 btnSave.onclick = async () => {
 
     const accessToken = sessionStorage.getItem("access_token");
 
-    // Check authentication.
     if (!accessToken) {
-        alert("Please log in before saving a game session.");
+        alert("Please log in before saving.");
         return;
     }
 
-    // Check that a destination has been selected.
     if (!selectedGameId) {
-        alert("Please select a saved subsection in My Games first.");
+        alert("Please select a destination in My Games first.");
         return;
     }
 
-    // Check that session data exists.
     if (!sessionGermanText || !sessionEnglishText) {
-        alert("Please process a German text before saving.");
+        alert("There is no complete translation to save.");
         return;
     }
 
     if (!sessionAlignedPairs.length) {
-        alert("No alignment data is available.");
+        alert("There are no word alignments to save.");
         return;
     }
 
-    if (!selectedGamePairs.length) {
+    // Determine whether this is an empty destination
+    // or an already populated game.
+    const isExistingSession =
+        selectedGameRecord &&
+        selectedGameRecord.de !== null &&
+        selectedGameRecord.en !== null &&
+        Array.isArray(selectedGameRecord.aligned_pairs) &&
+        Array.isArray(selectedGameRecord.game_pairs);
+
+    // An empty destination requires at least one selected pair,
+    // as required by the existing POST endpoint.
+    if (!isExistingSession && !selectedGamePairs.length) {
         alert("Please select at least one vocabulary pair.");
         return;
     }
@@ -289,31 +301,39 @@ btnSave.onclick = async () => {
 
     btnSave.disabled = true;
     btnSave.innerHTML =
-    `<span class="material-symbols-outlined">${hourGlassHTML}</span>`;
-
-    //btnSave.textContent = "Saving...";
+        `<span class="material-symbols-outlined">${hourGlassHTML}</span>`;
 
     try {
 
-        const response = await fetch(
-            `${API_BASE_URL}/api/games/${selectedGameId}/save-session`,
-            {
-                method: "POST",
+        const endpoint = isExistingSession
+            ? `${API_BASE_URL}/api/games/${selectedGameId}/session`
+            : `${API_BASE_URL}/api/games/${selectedGameId}/save-session`;
 
-                headers: {
-                    "Content-Type": "application/json",
-                    "Authorization": `Bearer ${accessToken}`
-                },
+        const method = isExistingSession ? "PATCH" : "POST";
 
-                body: JSON.stringify({
-                    de: sessionGermanText,
-                    en: sessionEnglishText,
-                    note: null,
-                    aligned_pairs: sessionAlignedPairs,
-                    game_pairs: selectedGamePairs
-                })
-            }
-        );
+        const payload = {
+            en: sessionEnglishText,
+            aligned_pairs: sessionAlignedPairs,
+            game_pairs: selectedGamePairs
+        };
+
+        // The original POST endpoint also requires the German text
+        // and note field.
+        if (!isExistingSession) {
+            payload.de = sessionGermanText;
+            payload.note = null;
+        }
+
+        const response = await fetch(endpoint, {
+            method: method,
+
+            headers: {
+                "Content-Type": "application/json",
+                "Authorization": `Bearer ${accessToken}`
+            },
+
+            body: JSON.stringify(payload)
+        });
 
         const data = await response.json();
 
@@ -323,40 +343,52 @@ btnSave.onclick = async () => {
             );
         }
 
-        alert("Game session saved successfully!");
+        if (data.status !== "ok" || !data.game) {
+            throw new Error("Unexpected server response.");
+        }
 
-        console.log("Saved game session:", data.game);
+        // Update the frontend cache with the database record.
+        const updatedGame = data.game;
 
-        // Update the local database cache.
         savedGamesById.set(
-            Number(data.game.id),
-            data.game
+            Number(updatedGame.id),
+            updatedGame
         );
 
-        // Update the currently selected record.
-        selectedGameRecord = data.game;
+        selectedGameRecord = updatedGame;
 
-        // The destination is no longer empty.
-        btnSave.classList.remove("show-btn");
-        btnSave.classList.add("hide");
+        // Keep the selected game ID synchronized.
+        selectedGameId = Number(updatedGame.id);
 
-        console.log("Local game cache updated:", data.game);
+        console.log(
+            isExistingSession
+                ? "Game session updated:"
+                : "New game session saved:",
+            updatedGame
+        );
+
+        alert(
+            isExistingSession
+                ? "Your corrections have been saved successfully!"
+                : "Game session saved successfully!"
+        );
 
     } catch (error) {
 
-        console.error("Save session error:", error);
+        console.error("Save operation failed:", error);
 
         alert(
-            "Unable to save the game session.\n\n" +
-            error.message
+            error.message || "Unable to save the game session."
         );
 
     } finally {
 
         btnSave.disabled = false;
         btnSave.innerHTML = originalText;
+
     }
 };
+
 
 /* ================================================================
    CLEAR BUTTON
@@ -458,19 +490,18 @@ tableBtn.onclick = () => {
 };
 
 /* ================================================================
-   EDIT ENGLISH ALIGNMENT CELL
+   EDIT ALIGNMENT CELL
    ================================================================ */
-function makeEnglishCellEditable(cell, index) {
+function makeAlignmentCellEditable(cell, index, language) {
 
     cell.title = "Click to edit";
     cell.style.cursor = "text";
 
     cell.addEventListener("click", () => {
 
-        // Avoid opening multiple editors in the same cell.
         if (cell.querySelector("input")) return;
 
-        const originalValue = sessionAlignedPairs[index].en ?? "";
+        const originalValue = sessionAlignedPairs[index][language] ?? "";
 
         const editor = document.createElement("input");
         editor.type = "text";
@@ -492,42 +523,17 @@ function makeEnglishCellEditable(cell, index) {
             const newValue = editor.value.trim();
 
             if (saveChanges) {
-
-                sessionAlignedPairs[index].en = newValue;
-
+                sessionAlignedPairs[index][language] = newValue;
                 cell.textContent = newValue;
 
-                // Rebuild selected vocabulary from the current table.
-                const rows = table.querySelectorAll("tbody tr");
-
-                selectedGamePairs = [];
-
-                rows.forEach(row => {
-
-                    const checkbox = row.querySelector(
-                        'input[type="checkbox"][data-index]'
-                    );
-
-                    const cells = row.querySelectorAll(":scope > td");
-
-                    if (
-                        checkbox &&
-                        checkbox.checked &&
-                        cells.length >= 3
-                    ) {
-                        selectedGamePairs.push({
-                            de: cells[1].textContent.trim(),
-                            en: cells[2].textContent.trim()
-                        });
-                    }
-                });
+                synchronizeAlignmentData();
 
             } else {
                 cell.textContent = originalValue;
             }
         }
 
-        editor.addEventListener("keydown", event => {
+        editor.addEventListener("keydown", (event) => {
 
             if (event.key === "Enter") {
                 event.preventDefault();
@@ -543,7 +549,6 @@ function makeEnglishCellEditable(cell, index) {
         editor.addEventListener("blur", () => {
             finishEditing(true);
         });
-
     });
 }
 
@@ -1254,7 +1259,8 @@ function restoreSavedSession(game) {
         const englishCell = document.createElement("td");
         englishCell.textContent = pair.en ?? "";
 
-        makeEnglishCellEditable(englishCell, index);
+        makeAlignmentCellEditable(germanCell, index, "de");
+        makeAlignmentCellEditable(englishCell, index, "en");
 
         row.append(
             checkboxCell,
@@ -1283,9 +1289,9 @@ function restoreSavedSession(game) {
     btnClear.classList.remove("hide");
     btnClear.classList.add("show-btn");
 
-    // A populated session must not be overwritten.
-    btnSave.classList.remove("show-btn");
-    btnSave.classList.add("hide");
+    // Existing sessions can now be updated through PATCH.
+    btnSave.classList.remove("hide");
+    btnSave.classList.add("show-btn");
 
     console.log("Saved session restored successfully.");
     console.log("German text:", sessionGermanText);
