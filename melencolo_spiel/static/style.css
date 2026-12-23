@@ -546,11 +546,9 @@ body {
     bottom: 0;
     width: 260px;
     z-index: 1001;
-
     display: flex;
     flex-direction: column;
-
-    background: #19283f;
+    background: #2a3dbe;
     color: #eef4ff;
     transform: translateX(-100%);
     transition: transform 0.25s ease;
@@ -619,7 +617,7 @@ body {
 }
 
 /* The row looks like one unified button */
-.tree-row {
+/*.tree-row {
     display: flex;
     align-items: center;
     gap: 6px;
@@ -631,12 +629,36 @@ body {
     background: #75a0ff;
     color: white;
     transition: background 0.2s ease;
-}
+}*/
 
     /* Hover affects the entire row */
-    .tree-row:hover {
+    /*.tree-row:hover {
         background: #2d62d8;
+    }*/
+
+.tree-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    padding: 5px 6px;
+    border-radius: 9px;
+    background: #170d72;
+    color: white;
+    transition: background 0.2s ease;
+}
+
+    /* Hover applies only to the row being hovered */
+    .tree-row:hover {
+        background: rgba(117, 160, 255, 0.18);
     }
+
+/* Only the selected item gets the blue background */
+.tree-item.is-selected > .tree-row {
+    background: #75a0ff;
+}
 
 /* Main section label */
 .root-section-button,
@@ -722,7 +744,7 @@ body {
     }
 
 .tree-item.is-selected {
-    outline: 2px solid #84119c;
+    /*outline: 2px solid #84119c;*/
     outline-offset: 2px;
 }
 
