@@ -17,52 +17,54 @@ from fastapi.responses import FileResponse
 import spacy
 from backende.routers.auth import router as auth_router
 from backende.routers.games import router as games_router
+import threading
 
 selected_pairs = []
 tokenizer = None
 model = None
 device = None
 
-print(">>> Loading spaCy models...", flush=True)
-
-nlp_de = spacy.load("de_core_news_sm")
-nlp_en = spacy.load("en_core_web_sm")
-
-print(">>> spaCy models loaded", flush=True)
-
+nlp_de = None
+nlp_en = None
 
 CHUNK_THRESHOLD = 80
 ALIGN_LAYER = 8
 THRESHOLD = 1e-3
 
 MODEL_NAME = "aneuraz/awesome-align-with-co"
-#MODEL_NAME = "google/madlad400-3b-mt"
+TRANSLATION_MODEL_NAME = "Helsinki-NLP/opus-mt-de-en"
+
+# Prevent multiple simultaneous requests from loading the same models.
+model_loading_lock = threading.Lock()
+models_loaded = False
+
 app = FastAPI(title="Word Alignment API")
 app.include_router(auth_router)
 app.include_router(games_router)
+app.mount("/static", StaticFiles(directory="static", html=True), name="static")
 # --------- MODEL LOADING ---------- #
 @app.on_event("startup")
 def load_model():
 
-    print(">>> Loading transformer model...", flush=True)
+    print("new startup completed!")
+    # print(">>> Loading transformer model...", flush=True)
 
-    global tokenizer, model, translator, device
-    tokenizer = AutoTokenizer.from_pretrained(MODEL_NAME)
-    model = AutoModel.from_pretrained(MODEL_NAME)
-    # model = AutoModelForSeq2SeqLM.from_pretrained(
-    # MODEL_NAME, device_map="auto")
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    translator = pipeline(
-     "translation_de_to_en",
-     model="Helsinki-NLP/opus-mt-de-en",
-     device=0 if torch.cuda.is_available() else -1
-    )
-    model.to(device)
-    model.eval()
+    # global tokenizer, model, translator, device
+    # tokenizer = AutoTokenizer.from_pretrained(MODEL_NAME)
+    # model = AutoModel.from_pretrained(MODEL_NAME)
+    # # model = AutoModelForSeq2SeqLM.from_pretrained(
+    # # MODEL_NAME, device_map="auto")
+    # device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    # translator = pipeline(
+    #  "translation_de_to_en",
+    #  model="Helsinki-NLP/opus-mt-de-en",
+    #  device=0 if torch.cuda.is_available() else -1
+    # )
+    # model.to(device)
+    # model.eval()
 
-    print(">>> Transformer model loaded", flush=True)
+    # print(">>> Transformer model loaded", flush=True)
 
-app.mount("/static", StaticFiles(directory="static", html=True), name="static")
 @app.get("/")
 def index():
        return FileResponse("static/jammer.html")
@@ -303,6 +305,88 @@ def get_best_english_alignments(
 
     return results
 
+# ================================================================
+# LAZY MODEL LOADING
+# ================================================================
+
+def ensure_models_loaded():
+
+    global tokenizer, model, translator, device
+    global nlp_de, nlp_en, models_loaded
+
+    if models_loaded:
+        return
+
+    with model_loading_lock:
+
+        # Another request may have loaded the models
+        # while this request was waiting for the lock.
+        if models_loaded:
+            return
+
+        print(">>> Loading German-English models...", flush=True)
+
+        try:
+
+            # Select computing device.
+            current_device = torch.device(
+                "cuda" if torch.cuda.is_available() else "cpu"
+            )
+
+            # Load Awesome-Align.
+            print(">>> Loading Awesome-Align...", flush=True)
+
+            current_tokenizer = AutoTokenizer.from_pretrained(
+                MODEL_NAME
+            )
+
+            current_model = AutoModel.from_pretrained(
+                MODEL_NAME
+            )
+
+            current_model.to(current_device)
+            current_model.eval()
+
+            # Load German-English translation model.
+            print(">>> Loading translation model...", flush=True)
+
+            current_translator = pipeline(
+                "translation_de_to_en",
+                model=TRANSLATION_MODEL_NAME,
+                device=0 if torch.cuda.is_available() else -1
+            )
+
+            # Load spaCy resources.
+            print(">>> Loading spaCy models...", flush=True)
+
+            current_nlp_de = spacy.load("de_core_news_sm")
+            current_nlp_en = spacy.load("en_core_web_sm")
+
+            # Publish the loaded models only after everything succeeds.
+            tokenizer = current_tokenizer
+            model = current_model
+            translator = current_translator
+            device = current_device
+
+            nlp_de = current_nlp_de
+            nlp_en = current_nlp_en
+
+            models_loaded = True
+
+            print(
+                ">>> All German-English models loaded successfully.",
+                flush=True
+            )
+
+        except Exception as error:
+
+            print(
+                f">>> MODEL LOADING FAILED: {error}",
+                flush=True
+            )
+
+            raise
+
 # 🔥 CORS — MUST be here
 app.add_middleware(
     CORSMiddleware,
@@ -433,6 +517,8 @@ def align_sentence(src: str):
     return (doc_de, doc_en, tgt, alignment, best_alignments)
 
 def align_text(src: str):
+
+    ensure_models_loaded()
 
     chunks = chunk_text(src)
 
