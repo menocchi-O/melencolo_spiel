@@ -1,22 +1,27 @@
 ﻿# RESPONSIVE MELENCOLO
-
 print(">>> BACKEND.PY STARTING <<<", flush=True)
 
-import token
-from unittest import result
+# Standard library
+import itertools
+import random
+
+# FastAPI
 from fastapi import FastAPI
 from pydantic import BaseModel, Field
 from typing import List
-import torch
-import itertools
-import random
-from transformers import AutoModel, AutoTokenizer, pipeline, AutoModelForSeq2SeqLM
+
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
-import spacy
+
+# Application services
+from backende.services.model_manager import model_manager
+
+# Routers
 from backende.routers.auth import router as auth_router
 from backende.routers.games import router as games_router
+
+# Threading is needed here.
 import threading
 
 selected_pairs = []
@@ -64,7 +69,18 @@ def load_model():
     # model.eval()
 
     # print(">>> Transformer model loaded", flush=True)
+@app.get("/api/models/status")
+def get_models_status():
 
+    available = model_manager.available_models()
+
+    return {
+        "available": available,
+        "loaded": {
+            name: model_manager.is_loaded(name)
+            for name in available
+        }
+    }
 @app.get("/")
 def index():
        return FileResponse("static/jammer.html")
@@ -306,86 +322,34 @@ def get_best_english_alignments(
     return results
 
 # ================================================================
-# LAZY MODEL LOADING
+# MODEL MANAGER INTEGRATION
 # ================================================================
 
 def ensure_models_loaded():
 
     global tokenizer, model, translator, device
     global nlp_de, nlp_en, models_loaded
+    global torch
 
-    if models_loaded:
-        return
+    # Retrieve the German-English configuration.
+    bundle = model_manager.get_models("de-en")
 
-    with model_loading_lock:
+    import torch
 
-        # Another request may have loaded the models
-        # while this request was waiting for the lock.
-        if models_loaded:
-            return
+    # Preserve compatibility with existing processing functions.
+    tokenizer = bundle.alignment_tokenizer
+    model = bundle.alignment_model
 
-        print(">>> Loading German-English models...", flush=True)
+    translator = bundle.translator
 
-        try:
+    device = bundle.device
 
-            # Select computing device.
-            current_device = torch.device(
-                "cuda" if torch.cuda.is_available() else "cpu"
-            )
+    nlp_de = bundle.nlp_source
+    nlp_en = bundle.nlp_target
 
-            # Load Awesome-Align.
-            print(">>> Loading Awesome-Align...", flush=True)
+    models_loaded = True
 
-            current_tokenizer = AutoTokenizer.from_pretrained(
-                MODEL_NAME
-            )
-
-            current_model = AutoModel.from_pretrained(
-                MODEL_NAME
-            )
-
-            current_model.to(current_device)
-            current_model.eval()
-
-            # Load German-English translation model.
-            print(">>> Loading translation model...", flush=True)
-
-            current_translator = pipeline(
-                "translation_de_to_en",
-                model=TRANSLATION_MODEL_NAME,
-                device=0 if torch.cuda.is_available() else -1
-            )
-
-            # Load spaCy resources.
-            print(">>> Loading spaCy models...", flush=True)
-
-            current_nlp_de = spacy.load("de_core_news_sm")
-            current_nlp_en = spacy.load("en_core_web_sm")
-
-            # Publish the loaded models only after everything succeeds.
-            tokenizer = current_tokenizer
-            model = current_model
-            translator = current_translator
-            device = current_device
-
-            nlp_de = current_nlp_de
-            nlp_en = current_nlp_en
-
-            models_loaded = True
-
-            print(
-                ">>> All German-English models loaded successfully.",
-                flush=True
-            )
-
-        except Exception as error:
-
-            print(
-                f">>> MODEL LOADING FAILED: {error}",
-                flush=True
-            )
-
-            raise
+    return bundle
 
 # 🔥 CORS — MUST be here
 app.add_middleware(
