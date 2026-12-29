@@ -6,7 +6,7 @@ import itertools
 import random
 
 # FastAPI
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 from typing import List
 
@@ -332,14 +332,14 @@ def get_best_alignments(
 # MODEL MANAGER INTEGRATION
 # ================================================================
 
-def ensure_models_loaded():
+def ensure_models_loaded(language_pair: str):
 
     global tokenizer, model, translator, device
     global nlp_source, nlp_target, models_loaded
     global torch
 
     # Retrieve the requested language configuration.
-    bundle = model_manager.get_models("de-en")
+    bundle = model_manager.get_models(language_pair)
 
     import torch
 
@@ -366,16 +366,19 @@ app.add_middleware(
 
 class AlignRequest(BaseModel):
     text: str
+    language_pair: str = "de-en"
 
 class WordPair(BaseModel):
-    de: str
-    en: str
+    source: str
+    target: str
     confidence: float = 0.0
     source_indices: List[int] = Field(default_factory=list)
     target_indices: List[int] = Field(default_factory=list)
 
 class AlignResponse(BaseModel):
-    translation: str
+    source_text: str
+    target_text: str
+    language_pair: str
     pairs: List[WordPair]
 
 def translate_sentence(source_text: str) -> str:
@@ -422,7 +425,10 @@ def calculate_word_alignment(src_vec, tgt_vec, src_sub2w, tgt_sub2w):
 
 def build_word_pairs(best_alignments):
     return [
-        {"de": best_alignment["de"], "en": best_alignment["en"]}
+        {
+            "source": best_alignment["de"],
+            "target": best_alignment["en"]
+        }
         for best_alignment in best_alignments
     ]
 
@@ -523,9 +529,9 @@ def align_sentence(source_text: str):
         best_alignments
     )
 
-def align_text(source_text: str):
+def align_text(source_text: str, language_pair: str):
 
-    ensure_models_loaded()
+    ensure_models_loaded(language_pair)
 
     chunks = chunk_text(source_text)
 
@@ -555,9 +561,25 @@ def align_text(source_text: str):
 ### DASHBOARD ###
 @app.post("/align", response_model=AlignResponse)
 def align(req: AlignRequest):
-    translation, pairs = align_text(req.text)
+
+    # Validate the requested language configuration.
+    available_models = model_manager.available_models()
+
+    if req.language_pair not in available_models:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unsupported language pair: {req.language_pair}"
+        )
+
+    target_text, pairs = align_text(
+        req.text,
+        req.language_pair
+    )
+
     return {
-        "translation": translation,
+        "source_text": req.text,
+        "target_text": target_text,
+        "language_pair": req.language_pair,
         "pairs": pairs
     }
 

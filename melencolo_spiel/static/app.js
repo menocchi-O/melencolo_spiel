@@ -85,16 +85,18 @@ let savedGamesById = new Map();
 let selectedGameRecord = null;
 
 /* ================================================================
-   PROCESS TEXT
-   ================================================================ */
+PROCESS TEXT
+================================================================ */
 
 processButton.onclick = async () => {
-    // Reuse the icon in buttons
+
     processButton.innerHTML =
         `<span class="material-symbols-outlined">${hourGlassHTML}</span>`;
+
     processButton.disabled = true;
 
     input_txt = txt_area.value;
+
     sessionGermanText = input_txt;
 
     sessionEnglishText = "";
@@ -102,8 +104,9 @@ processButton.onclick = async () => {
     selectedGamePairs = [];
 
     /*
-        Clear previous table contents before adding the new result.
+        Clear previous table contents.
     */
+
     const thead = table.querySelector("thead");
     const tbody = table.querySelector("tbody");
 
@@ -114,27 +117,16 @@ processButton.onclick = async () => {
 
     head_row.innerHTML = `
         <th>keep</th>
-        <th>German</th>
-        <th>English</th>
-`;
+        <th>Source</th>
+        <th>Target</th>
+    `;
 
     thead.appendChild(head_row);
 
-
     try {
 
-        /*
-            IMPORTANT:
-
-            Do NOT use 127.0.0.1 here.
-
-            A phone accessing the application sees 127.0.0.1
-            as the phone itself.
-
-            A relative URL means:
-                "use the same server that delivered this page".
-        */
         const res = await fetch("/align", {
+
             method: "POST",
 
             headers: {
@@ -142,25 +134,40 @@ processButton.onclick = async () => {
             },
 
             body: JSON.stringify({
-                text: input_txt
+                text: input_txt,
+                language_pair: "de-en"
             })
         });
 
-
         if (!res.ok) {
-            throw new Error(`Server returned HTTP ${ res.status } `);
+            throw new Error(`Server returned HTTP ${res.status}`);
         }
 
         const data = await res.json();
 
-        translation = data.translation;
-        sessionEnglishText = data.translation;
-        translationEditor.value = data.translation;
-        sessionAlignedPairs = data.pairs;
+        /*
+            API uses generic field names.
+            Existing session/database format still uses de/en.
+        */
 
-        console.log(data);
+        translation = data.target_text;
 
-        data.pairs.forEach((pair, index) => {
+        sessionEnglishText = data.target_text;
+
+        translationEditor.value = data.target_text;
+
+        sessionAlignedPairs = data.pairs.map(pair => ({
+            de: pair.source,
+            en: pair.target
+        }));
+
+        console.log("API response:", data);
+
+        /*
+            Build alignment table.
+        */
+
+        sessionAlignedPairs.forEach((pair, index) => {
 
             const row = document.createElement("tr");
 
@@ -173,26 +180,32 @@ processButton.onclick = async () => {
                     >
                 </td>
 
-                <td>${pair.de}</td>
+                <td></td>
+                <td></td>
+            `;
 
-                <td>${pair.en}</td>
-`;
+            const cells = row.querySelectorAll("td");
+
+            cells[1].textContent = pair.de;
+            cells[2].textContent = pair.en;
+
             const checkbox = row.querySelector(
                 'input[type="checkbox"][data-index]'
             );
+
             checkbox.addEventListener(
                 "change",
                 synchronizeAlignmentData
             );
 
-            const germanCell = row.querySelectorAll("td")[1];
-            const englishCell = row.querySelectorAll("td")[2];
-            makeAlignmentCellEditable(germanCell, index, "de");
-            makeAlignmentCellEditable(englishCell, index, "en");
-            
+            const sourceCell = cells[1];
+            const targetCell = cells[2];
+
+            makeAlignmentCellEditable(sourceCell, index, "de");
+            makeAlignmentCellEditable(targetCell, index, "en");
+
             tbody.appendChild(row);
         });
-
 
         hideItems();
 
@@ -840,8 +853,6 @@ function createRootEditor(parentItem) {
                 saveButton.title = "Saved";
                 saveButton.disabled = true;
 
-                console.log("TREE ITEM SAVED:", data);
-
             } catch (error) {
                 console.error("Tree item save failed:", error);
 
@@ -922,8 +933,6 @@ function selectTreeItem(item) {
         Array.isArray(game.game_pairs);
 
     if (hasSavedSession) {
-
-        console.log("POPULATED GAME SELECTED:", game);
 
         restoreSavedSession(game);
 
@@ -1052,7 +1061,6 @@ function renderSavedTreeItem(game, parentItem = null) {
 
     // Select this item as a session destination.
     rowButton.addEventListener("click", () => {
-        console.log("SELECTED ITEM NUMBER: "+item.id)
         selectTreeItem(item);
     });
 
@@ -1085,7 +1093,6 @@ async function loadSavedGamesTree() {
     const accessToken = sessionStorage.getItem("access_token");
 
     if (!accessToken || !currentUser) {
-        console.log("No authenticated user. Tree not loaded.");
         return false;
     }
 
@@ -1094,7 +1101,6 @@ async function loadSavedGamesTree() {
         gamesTreeLoaded &&
         gamesTreeUserId === currentUser?.id
     ) {
-        console.log("Games tree already loaded. Using cached tree.");
         return true;
     }
 
@@ -1174,12 +1180,8 @@ async function loadSavedGamesTree() {
             parentChildren.append(item);
         });
 
-        console.log("Saved games tree loaded:", games);
-
         gamesTreeLoaded = true;
         gamesTreeUserId = currentUser.id;
-
-        console.log("Games tree cached for user:", gamesTreeUserId);
 
         return true;
 
@@ -1197,8 +1199,6 @@ async function loadSavedGamesTree() {
     }
 }
 function restoreSavedSession(game) {
-
-    console.log("Restoring saved session:", game.id);
 
     const thead = table.querySelector("thead");
     const tbody = table.querySelector("tbody");
@@ -1293,11 +1293,6 @@ function restoreSavedSession(game) {
     btnSave.classList.remove("hide");
     btnSave.classList.add("show-btn");
 
-    console.log("Saved session restored successfully.");
-    console.log("German text:", sessionGermanText);
-    console.log("English translation:", sessionEnglishText);
-    console.log("Aligned pairs:", sessionAlignedPairs);
-    console.log("Selected pairs:", selectedGamePairs);
 }
 
 async function deleteTreeItem(item, deleteIcon) {
@@ -1376,9 +1371,6 @@ async function deleteTreeItem(item, deleteIcon) {
 
         // Remove the complete subtree from the visible tree.
         item.remove();
-
-        console.log("Deleted tree items:", deletedIds);
-        console.log("Updated savedGamesById:", savedGamesById);
 
         alert("Tree item deleted successfully.");
 
@@ -1474,16 +1466,12 @@ async function openMyGames() {
 
     if (authState !== "authenticated") {
 
-        console.log("APP STATE UNAUTHENTICATED: ", authState);
-
         pendingMyGamesNavigation = true;
         openLogin();
 
         return;
     }
     
-    console.log("APP STATE AUTHENTICATED: ", authState);
-
     //Loads from Supabase only if not already cached
 
     // Reuse the icon in buttons
@@ -1723,7 +1711,6 @@ loginForm.addEventListener("submit", async (event) => {
             //sidebar.classList.toggle("open");
         pendingMyGamesNavigation = false;
         authState = "authenticated";
-        //console.log("Login successful:", data.access_token);
         
         openMyGames();
 
@@ -1782,7 +1769,6 @@ authNavLink.addEventListener("click", async (event) => {
 
         resetGame();
 
-        console.log("User logged out.");
         return;
     }
 
