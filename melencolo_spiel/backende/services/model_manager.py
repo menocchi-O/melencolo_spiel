@@ -15,7 +15,7 @@ class ModelConfig:
     alignment_model: str
     translation_model: str
 
-    translation_task: str
+    translation_pipeline_task: str
 
     source_spacy: str
     target_spacy: str
@@ -48,7 +48,7 @@ MODEL_REGISTRY: Dict[str, ModelConfig] = {
 
         translation_model="Helsinki-NLP/opus-mt-de-en",
 
-        translation_task="translation_de_to_en",
+        translation_pipeline_task="translation_de_to_en",
 
         source_spacy="de_core_news_sm",
         target_spacy="en_core_web_sm"
@@ -144,7 +144,7 @@ class ModelManager:
                 print(">>> Loading translation model...", flush=True)
 
                 translator = pipeline(
-                    config.translation_task,
+                    config.translation_pipeline_task,
                     model=config.translation_model,
                     device=0 if device.type == "cuda" else -1
                 )

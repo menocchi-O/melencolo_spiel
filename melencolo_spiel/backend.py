@@ -29,8 +29,8 @@ tokenizer = None
 model = None
 device = None
 
-nlp_de = None
-nlp_en = None
+nlp_source = None
+nlp_target = None
 
 CHUNK_THRESHOLD = 80
 ALIGN_LAYER = 8
@@ -111,7 +111,7 @@ def build_game(selected_pairs):
 
     return game
 def split_into_sentences(text):
-    doc = nlp_de(text)
+    doc = nlp_source(text)
     return [sent.text.strip() for sent in doc.sents]
 def chunk_text(text):
     words = text.split()
@@ -121,7 +121,7 @@ def chunk_text(text):
         return [text.strip()]
 
     # Long text: sentence segmentation
-    doc = nlp_de(text)
+    doc = nlp_source(text)
     sentences = [sent.text.strip() for sent in doc.sents]
 
     chunks = []
@@ -147,21 +147,21 @@ def chunk_text(text):
         chunks.append(" ".join(current))
 
     return chunks
-def print_dep_tree(best_alignments):
+def print_alignment_details(best_alignments):
 
     print()
     print("=" * 120)
-    print("GERMAN DEPENDENCY TREE + ENGLISH ALIGNMENT")
+    print("SOURCE DEPENDENCY TREE + TARGET ALIGNMENT")
     print("=" * 120)
 
     print(
-        f"{'TOKEN':<15}"
+        f"{'SOURCE':<15}"
         f"{'LEMMA':<15}"
-        f"{'POS_DE':<10}"
-        f"{'POS_EN':<10}"
+        f"{'SOURCE POS':<12}"
+        f"{'TARGET POS':<12}"
         f"{'DEP':<15}"
         f"{'HEAD':<15}"
-        f"{'ENGLISH':<20}"
+        f"{'TARGET':<20}"
         f"{'SCORE':<10}"
     )
 
@@ -169,151 +169,158 @@ def print_dep_tree(best_alignments):
 
     for best_alignment in best_alignments:
 
-        # Map spaCy token to whitespace-token index.
-        # This assumes the tokenization is compatible.
-        # try:
-        #     i = src_words.index(token.text)
-        #     if (best_alignments[i] is not None):
-        #         alignment = best_alignments[i]
-        # except ValueError:
-        #     alignment = None
-
-        # if alignment:
-        #     en = alignment["en"]
-        #     score = alignment["score"]
-        #     de_pos = alignment["de_pos"]
-        #     en_pos = alignment["en_pos"]
-        # else:
-        #     en = ""
-        #     score = 0.0
-
         print(
             f"{best_alignment['de']:<15}"
             f"{best_alignment['de_lemma']:<15}"
-            f"{best_alignment['de_pos']:<10}"
-            f"{best_alignment['en_pos']:<10}"
+            f"{best_alignment['de_pos']:<12}"
+            f"{best_alignment['en_pos']:<12}"
             f"{best_alignment['token_dep']:<15}"
             f"{best_alignment['token_head']:<15}"
             f"{best_alignment['en']:<20}"
             f"{best_alignment['score']:<10.4f}"
         )
-def get_best_english_alignments(
-    src_words,
-    de_tokens,
-    tgt_words,
-    en_tokens,
-    s2t,
-    src_sub2word,
-    tgt_sub2word
+def get_best_alignments(
+    source_words,
+    source_tokens,
+    target_words,
+    target_tokens,
+    source_to_target_scores,
+    source_subword_mapping,
+    target_subword_mapping
 ):
     """
-    Convert subword-level German->English softmax scores
+    Convert subword-level alignment scores
     into word-level scores.
 
-    Returns the highest-scoring English word for each
-    German word.
+    Returns the highest-scoring target word
+    for each source word.
     """
 
-    src_word_count = len(src_words)
-    tgt_word_count = len(tgt_words)
+    source_word_count = len(source_words)
+    target_word_count = len(target_words)
 
     # Word-level score matrix
     word_scores = torch.zeros(
-        (src_word_count, tgt_word_count),
-        device=s2t.device
+        (source_word_count, target_word_count),
+        device=source_to_target_scores.device
     )
 
-    # Number of subword pairs contributing to each word pair
     counts = torch.zeros(
-        (src_word_count, tgt_word_count),
-        device=s2t.device
+        (source_word_count, target_word_count),
+        device=source_to_target_scores.device
     )
 
     # ---------------------------------------------------------
     # Aggregate subword scores -> word scores
     # ---------------------------------------------------------
 
-    for src_sub_idx, src_word_idx in enumerate(src_sub2word):
+    for source_subword_idx, source_word_idx in enumerate(source_subword_mapping):
 
-        for tgt_sub_idx, tgt_word_idx in enumerate(tgt_sub2word):
+        for target_subword_idx, target_word_idx in enumerate(target_subword_mapping):
 
-            score = s2t[src_sub_idx, tgt_sub_idx]
+            score = source_to_target_scores[
+                source_subword_idx,
+                target_subword_idx
+            ]
 
-            word_scores[src_word_idx, tgt_word_idx] += score
-            counts[src_word_idx, tgt_word_idx] += 1
+            word_scores[source_word_idx, target_word_idx] += score
+            counts[source_word_idx, target_word_idx] += 1
 
-    # Average the scores of subword pairs
     word_scores = word_scores / counts.clamp(min=1)
 
     # ---------------------------------------------------------
-    # Find best English word for each German word
+    # Find best target word for each source word
     # ---------------------------------------------------------
-    en_token_by_text = {token.text: token for token in en_tokens}
-    de_token_by_text = {token.text: token for token in de_tokens}
-    
+
+    target_token_by_text = {
+        token.text: token for token in target_tokens
+    }
+
+    source_token_by_text = {
+        token.text: token for token in source_tokens
+    }
+
     results = []
 
-    for i, de_word in enumerate(src_words):
+    for i, source_word in enumerate(source_words):
 
         scores = word_scores[i]
 
-        best_j = torch.argmax(scores).item()
-        best_score = scores[best_j].item()
-        en = ""
+        best_target_idx = torch.argmax(scores).item()
+        best_score = scores[best_target_idx].item()
 
-        # find corresponding German token
-        de_token = next(
-            (token for token in de_tokens if token.text == de_word),
-            None
-        )
+        target_word = target_words[best_target_idx]
 
-        de_pos = de_token.pos_ if de_token is not None else ""
-        de_lemma = de_token.lemma_ if de_token is not None else ""
-        token_dep = de_token.dep_ if de_token is not None else ""
-        token_head = de_token.head.text if de_token is not None else ""
-        de_morph = de_token.morph
-        de_tag = de_token.tag_
-        
-        # find corresponding English token
-        en_token = en_token_by_text.get(tgt_words[best_j])
-        en_pos = en_token.pos_ if en_token is not None else ""
-        en_morph = en_token.morph
-        en_tag = en_token.tag_
+        # Find corresponding source token
+        source_token = source_token_by_text.get(source_word)
 
-        # no punctuation
-        if(de_pos=="PUNCT" or en_pos=="PUNCT"):
-            continue;
+        source_pos = source_token.pos_ if source_token is not None else ""
+        source_lemma = source_token.lemma_ if source_token is not None else ""
+        token_dep = source_token.dep_ if source_token is not None else ""
+        token_head = source_token.head.text if source_token is not None else ""
+        source_morph = source_token.morph if source_token is not None else ""
+        source_tag = source_token.tag_ if source_token is not None else ""
 
-        # detect trennbare Verben
-        if (token_dep=="svp"):
-            root_head = de_token_by_text.get(token_head)
-            if (root_head.pos_=="VERB"):
-                de_word = de_word + root_head.lemma_
-                en = translate_sentence(de_word)
-            else:
-                en = tgt_words[best_j]
-        else:
-            en = tgt_words[best_j]
+        # Find corresponding target token
+        target_token = target_token_by_text.get(target_word)
 
-        # no double entrance
-        if any(result["de"]==de_word for result in results):
-           continue
-        
-        if de_pos != en_pos:
-           print("de_pos: "+de_pos)
-           print("en_pos: "+en_pos)
-           print("de_morph: "+str(de_morph))
-           print("en_morph: "+str(en_morph))
-           print("de_tag: "+de_tag)
-           print("en_tag: "+en_tag)
-           # continue
+        target_pos = target_token.pos_ if target_token is not None else ""
+        target_morph = target_token.morph if target_token is not None else ""
+        target_tag = target_token.tag_ if target_token is not None else ""
+
+        # -----------------------------------------------------
+        # Exclude punctuation
+        # -----------------------------------------------------
+
+        if source_pos == "PUNCT" or target_pos == "PUNCT":
+            continue
+
+        # -----------------------------------------------------
+        # German-specific rule: separable verbs
+        # -----------------------------------------------------
+        # This rule must eventually become a configurable
+        # language-specific processing strategy.
+
+        if token_dep == "svp":
+
+            root_head = source_token_by_text.get(token_head)
+
+            if root_head is not None and root_head.pos_ == "VERB":
+
+                source_word = source_word + root_head.lemma_
+
+                target_word = translate_sentence(source_word)
+
+        # -----------------------------------------------------
+        # Avoid duplicate source words
+        # -----------------------------------------------------
+
+        if any(result["de"] == source_word for result in results):
+            continue
+
+        # -----------------------------------------------------
+        # POS diagnostics
+        # -----------------------------------------------------
+
+        if source_pos != target_pos:
+
+            print("source_pos:", source_pos)
+            print("target_pos:", target_pos)
+            print("source_morph:", source_morph)
+            print("target_morph:", target_morph)
+            print("source_tag:", source_tag)
+            print("target_tag:", target_tag)
+
+        # -----------------------------------------------------
+        # Store result
+        # -----------------------------------------------------
 
         results.append({
-            "de": de_word,
-            "de_lemma": de_lemma,
-            "de_pos": de_pos,
-            "en": en,
-            "en_pos": en_pos,
+            "de": source_word,
+            "de_lemma": source_lemma,
+            "de_pos": source_pos,
+            "en": target_word,
+            "en_pos": target_pos,
             "score": best_score,
             "token_dep": token_dep,
             "token_head": token_head
@@ -328,24 +335,21 @@ def get_best_english_alignments(
 def ensure_models_loaded():
 
     global tokenizer, model, translator, device
-    global nlp_de, nlp_en, models_loaded
+    global nlp_source, nlp_target, models_loaded
     global torch
 
-    # Retrieve the German-English configuration.
+    # Retrieve the requested language configuration.
     bundle = model_manager.get_models("de-en")
 
     import torch
 
-    # Preserve compatibility with existing processing functions.
     tokenizer = bundle.alignment_tokenizer
     model = bundle.alignment_model
-
     translator = bundle.translator
-
     device = bundle.device
 
-    nlp_de = bundle.nlp_source
-    nlp_en = bundle.nlp_target
+    nlp_source = bundle.nlp_source
+    nlp_target = bundle.nlp_target
 
     models_loaded = True
 
@@ -359,7 +363,6 @@ app.add_middleware(
     allow_methods=["*"],        # <-- THIS enables OPTIONS
     allow_headers=["*"],
 )
-
 
 class AlignRequest(BaseModel):
     text: str
@@ -375,8 +378,8 @@ class AlignResponse(BaseModel):
     translation: str
     pairs: List[WordPair]
 
-def translate_sentence(src: str) -> str:
-    return translator(src)[0]["translation_text"]
+def translate_sentence(source_text: str) -> str:
+    return translator(source_text)[0]["translation_text"]
 
 def split_words(doc):
     return [token.text for token in doc]
@@ -423,68 +426,108 @@ def build_word_pairs(best_alignments):
         for best_alignment in best_alignments
     ]
 
-def align_sentence(src: str):
+def align_sentence(source_text: str):
+
     # ---------------------------------------------------------
-    # -1. German spaCy analysis
-    # ---------------------------------------------------------
-    doc_de = nlp_de(src)
-    de_tokens = list(doc_de)
-    src_words = [token.text for token in doc_de]
-    # ---------------------------------------------------------
-    # 0. Translate
-    # ---------------------------------------------------------
-    tgt = translate_sentence(src)
-    # ---------------------------------------------------------
-    # 1. English spaCy analysis
-    # ---------------------------------------------------------
-    doc_en = nlp_en(tgt)
-    en_tokens = list(doc_en)
-    tgt_words = [token.text for token in doc_en]
-    # ---------------------------------------------------------
-    # 2. Tokenize each word separately
-    # ---------------------------------------------------------
-    src_tokens = tokenize_words(src_words, tokenizer)
-    tgt_tokens = tokenize_words(tgt_words, tokenizer)
-    # ---------------------------------------------------------
-    # 3. Flatten
-    # ---------------------------------------------------------
-    src_ids = get_alignment_embeddings(src_tokens, tokenizer, device)
-    tgt_ids = get_alignment_embeddings(tgt_tokens, tokenizer, device)
-    # ---------------------------------------------------------
-    # 4. Actual Vector Representation
-    # ---------------------------------------------------------
-    vec_src = extract_layer_info(src_ids)
-    vec_tgt = extract_layer_info(tgt_ids)
-    # ---------------------------------------------------------
-    # 5. Re-Alignment Subwords -> Word
-    # ---------------------------------------------------------
-    sub2word_src = sub2word(src_tokens)
-    sub2word_tgt = sub2word(tgt_tokens)
-    # ---------------------------------------------------------
-    # 6. alignment
-    # ---------------------------------------------------------
-    alignment, s2t, t2s = calculate_word_alignment(vec_src, vec_tgt, sub2word_src, sub2word_tgt)
-    # ---------------------------------------------------------
-    # 7. Best English token for every German token
+    # 1. Source language analysis
     # ---------------------------------------------------------
 
-    best_alignments = get_best_english_alignments(
-    src_words,
-    de_tokens,
-    tgt_words,
-    en_tokens,
-    s2t,
-    sub2word_src,
-    sub2word_tgt
-)
+    source_doc = nlp_source(source_text)
 
-    return (doc_de, doc_en, tgt, alignment, best_alignments)
+    source_tokens = list(source_doc)
 
-def align_text(src: str):
+    source_words = [token.text for token in source_doc]
+
+    # ---------------------------------------------------------
+    # 2. Translation
+    # ---------------------------------------------------------
+
+    target_text = translate_sentence(source_text)
+
+    # ---------------------------------------------------------
+    # 3. Target language analysis
+    # ---------------------------------------------------------
+
+    target_doc = nlp_target(target_text)
+
+    target_tokens = list(target_doc)
+
+    target_words = [token.text for token in target_doc]
+
+    # ---------------------------------------------------------
+    # 4. Tokenize each word separately
+    # ---------------------------------------------------------
+
+    source_subtokens = tokenize_words(source_words, tokenizer)
+
+    target_subtokens = tokenize_words(target_words, tokenizer)
+
+    # ---------------------------------------------------------
+    # 5. Flatten
+    # ---------------------------------------------------------
+
+    source_ids = get_alignment_embeddings(
+        source_subtokens, tokenizer, device
+    )
+
+    target_ids = get_alignment_embeddings(
+        target_subtokens, tokenizer, device
+    )
+
+    # ---------------------------------------------------------
+    # 6. Actual vector representation
+    # ---------------------------------------------------------
+
+    source_vectors = extract_layer_info(source_ids)
+
+    target_vectors = extract_layer_info(target_ids)
+
+    # ---------------------------------------------------------
+    # 7. Re-alignment: subwords -> words
+    # ---------------------------------------------------------
+
+    source_subword_mapping = sub2word(source_subtokens)
+
+    target_subword_mapping = sub2word(target_subtokens)
+
+    # ---------------------------------------------------------
+    # 8. Alignment
+    # ---------------------------------------------------------
+
+    alignment, source_to_target, target_to_source = calculate_word_alignment(
+        source_vectors,
+        target_vectors,
+        source_subword_mapping,
+        target_subword_mapping
+    )
+
+    # ---------------------------------------------------------
+    # 9. Best target token for every source token
+    # ---------------------------------------------------------
+
+    best_alignments = get_best_alignments(
+        source_words,
+        source_tokens,
+        target_words,
+        target_tokens,
+        source_to_target,
+        source_subword_mapping,
+        target_subword_mapping
+    )
+
+    return (
+        source_doc,
+        target_doc,
+        target_text,
+        alignment,
+        best_alignments
+    )
+
+def align_text(source_text: str):
 
     ensure_models_loaded()
 
-    chunks = chunk_text(src)
+    chunks = chunk_text(source_text)
 
     all_pairs = []
     translations = []
@@ -492,22 +535,18 @@ def align_text(src: str):
     for chunk in chunks:
 
         (
-            doc_de,
-            doc_en,
-            translation,
+            source_doc,
+            target_doc,
+            target_text,
             alignment,
             best_alignments
         ) = align_sentence(chunk)
 
-        print_dep_tree(
-            best_alignments
-        )
+        print_alignment_details(best_alignments)
 
-        translations.append(translation)
+        translations.append(target_text)
 
-        pairs = build_word_pairs(
-            best_alignments
-        )
+        pairs = build_word_pairs(best_alignments)
 
         all_pairs.extend(pairs)
 
