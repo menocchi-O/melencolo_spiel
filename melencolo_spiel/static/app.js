@@ -58,6 +58,10 @@ const hourGlassHTML = hourGlass.innerHTML.trim();
 // Hide the original HTML element
 hourGlass.style.display = "none";
 
+const languageToggle = document.getElementById("languageToggle");
+const languageDropdown = document.getElementById("languageDropdown");
+const languagePairSelect = document.getElementById("languagePairSelect")
+
 let input_txt = "";
 let translation = "";
 
@@ -84,6 +88,72 @@ let savedGamesById = new Map();
 // Stores the currently selected database record.
 let selectedGameRecord = null;
 
+/* ================================================================
+LANGUAGE-PAIR SELECTION
+================================================================ */
+
+// Open / close the language menu
+languageToggle.addEventListener("click", () => {
+    const isOpen = !languageDropdown.hidden;
+
+    languageDropdown.hidden = isOpen;
+    languageToggle.setAttribute("aria-expanded", String(!isOpen));
+});
+
+// Close when clicking outside
+document.addEventListener("click", (event) => {
+    if (!event.target.closest(".language-menu")) {
+        languageDropdown.hidden = true;
+        languageToggle.setAttribute("aria-expanded", "false");
+    }
+});
+
+// Close with Escape
+document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+        languageDropdown.hidden = true;
+        languageToggle.setAttribute("aria-expanded", "false");
+    }
+});
+
+// Load available language pairs from the backend
+async function loadLanguagePairs() {
+    try {
+        const response = await fetch("/api/language-pairs");
+
+        if (!response.ok) {
+            throw new Error("Could not load available language pairs.");
+        }
+
+        const data = await response.json();
+
+        languagePairSelect.replaceChildren();
+
+        for (const pair of data.language_pairs) {
+            const option = document.createElement("option");
+            option.value = pair.id;
+            option.textContent = pair.name;
+            languagePairSelect.appendChild(option);
+        }
+
+        if (data.language_pairs.length === 0) {
+            languagePairSelect.add(
+                new Option("No languages available", "")
+            );
+            languagePairSelect.disabled = true;
+        }
+
+    } catch (error) {
+        console.error("Language loading error:", error);
+
+        languagePairSelect.replaceChildren(
+            new Option("Could not load languages", "")
+        );
+        languagePairSelect.disabled = true;
+    }
+}
+
+loadLanguagePairs();
 /* ================================================================
 PROCESS TEXT
 ================================================================ */
@@ -125,6 +195,11 @@ processButton.onclick = async () => {
 
     try {
 
+        if (!languagePairSelect.value) {
+            alert("Please select a language pair first.");
+            return;
+        }
+
         const res = await fetch("/align", {
 
             method: "POST",
@@ -135,7 +210,7 @@ processButton.onclick = async () => {
 
             body: JSON.stringify({
                 text: input_txt,
-                language_pair: "de-en"
+                language_pair: languagePairSelect.value
             })
         });
 
@@ -1571,7 +1646,7 @@ async function launchGame() {
 
     // Check that a session has been prepared.
     if (!sessionGermanText || !sessionEnglishText) {
-        alert("Please enter a text or load a saved game session first.");
+        alert("Please load a saved game session first.");
         return;
     }
 
@@ -1703,16 +1778,17 @@ loginForm.addEventListener("submit", async (event) => {
         // Store basic user information
         sessionStorage.setItem("user", JSON.stringify(data.user));
 
-        closeAuth();
+        // Update authentication state immediately
+        authState = "authenticated";
+        currentUser = data.user;
 
+        updateAuthNav();
+
+        closeAuth();
         loginForm.reset();
 
-        if (pendingMyGamesNavigation)
-            //sidebar.classList.toggle("open");
         pendingMyGamesNavigation = false;
-        authState = "authenticated";
-        
-        openMyGames();
+        await openMyGames();
 
     } catch (error) {
         showAuthMessage(error.message || "Unable to connect to the server.", "error");

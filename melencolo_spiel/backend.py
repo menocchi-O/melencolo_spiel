@@ -21,6 +21,11 @@ from backende.services.model_manager import model_manager
 from backende.routers.auth import router as auth_router
 from backende.routers.games import router as games_router
 
+from backende.services.model_manager import (
+    model_manager,
+    MODEL_REGISTRY
+)
+
 # Threading is needed here.
 import threading
 
@@ -69,6 +74,18 @@ def load_model():
     # model.eval()
 
     # print(">>> Transformer model loaded", flush=True)
+@app.get("/api/language-pairs")
+def get_language_pairs():
+
+    return {
+        "language_pairs": [
+            {
+                "id": config_id,
+                "name": config.name
+            }
+            for config_id, config in MODEL_REGISTRY.items()
+        ]
+    }
 @app.get("/api/models/status")
 def get_models_status():
 

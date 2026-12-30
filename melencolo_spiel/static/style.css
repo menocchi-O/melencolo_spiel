@@ -95,11 +95,10 @@ body {
 
     .nav-link:hover {
         background: #f1f2f4;
-        color: #17191c;
+        /*color: #17191c;*/
     }
 
     .nav-link.active {
-        color: #17191c;
     }
 
     .nav-link.disables {
@@ -108,16 +107,16 @@ body {
         cursor: not-allowed;
     }
 
-        .nav-link.active::after {
-            content: "";
-            position: absolute;
-            left: 14px;
-            right: 14px;
-            bottom: 4px;
-            height: 2px;
-            border-radius: 2px;
-            background: currentColor;
-        }
+    .nav-link.active::after {
+        content: "";
+        position: absolute;
+        left: 14px;
+        right: 14px;
+        bottom: 4px;
+        height: 2px;
+        border-radius: 2px;
+        background: currentColor;
+    }
 
 .nav-login {
     margin-left: 8px;
@@ -144,6 +143,75 @@ body {
         background: #25282c;
         border-radius: 2px;
     }
+
+/* Language selector */
+.language-menu {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.language-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 42px;
+    height: 42px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: white;
+    font-size: 1.45rem;
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+}
+/*.language-toggle:hover {
+        background: #292929;
+}*/
+    
+
+.language-dropdown {
+    position: absolute;
+    top: calc(100% + 10px);
+    right: 0;
+    z-index: 1100;
+    width: 220px;
+    padding: 14px;
+    border: 1px solid #dedede;
+    border-radius: 10px;
+    background: white;
+    color: #25282c;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+}
+
+    .language-dropdown[hidden] {
+        display: none;
+    }
+
+    .language-dropdown label {
+        display: block;
+        margin-bottom: 8px;
+        font-size: 0.82rem;
+        font-weight: 600;
+        color: #555a61;
+    }
+
+    .language-dropdown select {
+        width: 100%;
+        min-height: 38px;
+        padding: 7px 9px;
+        border: 1px solid #d5d8dc;
+        border-radius: 7px;
+        background: white;
+        color: #25282c;
+        font: inherit;
+        cursor: pointer;
+    }
+
+        .language-dropdown select:focus {
+            outline: 2px solid #84119c;
+            outline-offset: 2px;
+        }
 
 /* ================================================================
    MAIN DASHBOARD

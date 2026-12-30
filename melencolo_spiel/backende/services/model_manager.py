@@ -1,4 +1,4 @@
-
+﻿
 from dataclasses import dataclass
 from threading import Lock
 from typing import Dict
@@ -38,22 +38,43 @@ class ModelBundle:
 # ================================================================
 # AVAILABLE MODEL CONFIGURATIONS
 # ================================================================
-
 MODEL_REGISTRY: Dict[str, ModelConfig] = {
 
     "de-en": ModelConfig(
-        name="German to English",
-
+        name="German → English",
         alignment_model="aneuraz/awesome-align-with-co",
-
         translation_model="Helsinki-NLP/opus-mt-de-en",
-
         translation_pipeline_task="translation_de_to_en",
-
         source_spacy="de_core_news_sm",
         target_spacy="en_core_web_sm"
-    )
+    ),
 
+    "en-de": ModelConfig(
+        name="English → German",
+        alignment_model="aneuraz/awesome-align-with-co",
+        translation_model="Helsinki-NLP/opus-mt-en-de",
+        translation_pipeline_task="translation_en_to_de",
+        source_spacy="en_core_web_sm",
+        target_spacy="de_core_news_sm"
+    ),
+
+    "en-it": ModelConfig(
+        name="English → Italian",
+        alignment_model="aneuraz/awesome-align-with-co",
+        translation_model="Helsinki-NLP/opus-mt-en-it",
+        translation_pipeline_task="translation_en_to_it",
+        source_spacy="en_core_web_sm",
+        target_spacy="it_core_news_sm"
+    ),
+
+    "it-en": ModelConfig(
+        name="Italian → English",
+        alignment_model="aneuraz/awesome-align-with-co",
+        translation_model="Helsinki-NLP/opus-mt-it-en",
+        translation_pipeline_task="translation_it_to_en",
+        source_spacy="it_core_news_sm",
+        target_spacy="en_core_web_sm"
+    )
 }
 
 

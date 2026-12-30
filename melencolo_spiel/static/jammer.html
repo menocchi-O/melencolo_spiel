@@ -13,7 +13,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Bungee+Spice&display=swap" rel="stylesheet">
     <!-- BUTTONS -->
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&icon_names=mop,save,table,translate,text_snippet,hourglass_pause,delete,bookmark_added,keyboard_arrow_right,keyboard_arrow_up,add&display=block" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&icon_names=mop,save,table,translate,text_snippet,hourglass_pause,delete,bookmark_added,keyboard_arrow_right,keyboard_arrow_up,play_circle,add&display=block" />
     <!-- Phaser -->
     <script src="https://cdn.jsdelivr.net/npm/phaser@3.80.0/dist/phaser.min.js"></script>
 </head>
@@ -25,29 +25,55 @@
          =============================================================== -->
     <header class="site-header">
         <nav class="navbar" aria-label="Main navigation">
+
             <!-- Brand -->
             <a class="brand" href="/" aria-label="Melencolo home">
                 <span class="brand-name">Melencolo Spiel</span>
                 <span class="brand-tagline">Learn - Play - Remember</span>
             </a>
+
             <!-- Navigation links -->
             <div class="main-nav" id="mainNav">
-                <a href="/" class="nav-link-active" aria-current="page" id="playNavLink">
-                    Play
+                <a href="/" class="nav-link.active" aria-current="page" id="playNavLink">
+                    <span class="material-symbols-outlined">
+                        play_circle
+                    </span>
                 </a>
-                <!-- Feature -->
+
                 <a href="#" class="nav-link" id="myGames">
                     My Games
                 </a>
-                <!-- Page -->
+
                 <a href="#" class="nav-link">
                     About
                 </a>
+
                 <!-- Authentication -->
-                <a href="#" class="nav-link" nav-login id="authNavLink">
+                <a href="#" class="nav-link nav-login" id="authNavLink">
                     Log in
                 </a>
+
+                <!-- Language selector -->
+                <div class="language-menu nav-link">
+                    <button type="button"
+                            class="language-toggle"
+                            id="languageToggle"
+                            aria-label="Choose language pair"
+                            aria-expanded="false"
+                            aria-controls="languageDropdown"
+                            title="Choose language pair">
+                        🌐
+                    </button>
+
+                    <div class="language-dropdown" id="languageDropdown" hidden>
+                        <label for="languagePairSelect">Learning language</label>
+                        <select id="languagePairSelect">
+                            <option value="">Loading languages...</option>
+                        </select>
+                    </div>
+                </div>
             </div>
+
         </nav>
     </header>
 
